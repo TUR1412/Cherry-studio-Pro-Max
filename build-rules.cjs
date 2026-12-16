@@ -1,0 +1,77 @@
+'use strict';
+// Rebuild the embedded rules against the pinned official Windows 2.2.8 archive.
+const fs=require('node:fs'),path=require('node:path');
+const {unpack,sha,plan}=require('./modules/archive.cjs');
+const {changeService,changeCaller}=require('./modules/health.cjs');
+const {changeDrawer}=require('./modules/drawer.cjs');
+const {changeDefaults,changeGeneral,changeStatusBlock,changeStatusSchema}=require('./modules/settings.cjs');
+const {changeRetry}=require('./modules/retry.cjs');
+const id='743976864fbfd5abe28196dbcd7670aed1f8a7bbc38b25917c079bf245c7fe5a';
+const stock=fs.readFileSync(require('./modules/archive.cjs').stockFile(process.argv[2]));
+if(sha(stock)!==id)throw Error('original');
+const source=unpack(stock),test=plan(stock);
+console.log('Expected V3.4.6 artifact:',test.hash);
+const parts=[];
+const general=[...test.changes.keys()].find(p=>p.includes('/general-'));
+const pref=source.text(general).split('\n').find(t=>/^import .* as usePreference,/.test(t));
+const prefName=pref.match(/usePreference-[\w-]+\.js/)[0];
+function normalize(code){return code.replace(/\$\d+/g,'_').replace(/-\w+\.js/g,'-chunk.js')}
+for(const [name,data] of test.changes){
+  const src=source.text(name), target=data.toString();
+  const prefix=name==='out/main/main.js'?name:name.replace(/-[\w-]+\.js$/,'-');
+  let work=src, title='用户偏好';
+  const rules=[],guards=[];
+  function sub(from,to,count){
+    if(work.split(from).length!==count+1)throw Error('ambiguous '+from.slice(0,24));
+    rules.push({from,to,count});work=work.split(from).join(to);
+  }
+  function once(input,from,to){
+    if(input===work)sub(from,to,1);
+    if(input.split(from).length!==2)throw Error('expected unique source');
+    return input.replace(from,()=>to);
+  }
+  function guard(from,to){const a=src.indexOf(from),b=src.indexOf(to,a+1);if(a<0||b<a)throw Error('guard '+from);guards.push({from,to,hash:sha(normalize(src.slice(a,b)))})}
+  if(name==='out/main/main.js'){
+    title='主程序与智能体';
+    guard('function createCallerRetryWrap(','function createCaptureContext(');
+    guard('var PreferenceSeeder = class','// src/main/data/db/seeding/seeders/presetProviderSeeder.ts');
+    guard('const onFailure = request.requestOptions?.onModelTransportFailure;','async streamSdkText(request, signal, extraFeatures, reportTransportFailure) {');
+    guard('streamSimple: (model, context, options) => {','const result = await stream.result();');
+    guard('const result = await stream.result();','output.result().then((message) => {');
+    guard('function gatewayPromptOptions(request, usageContext, idleTimeoutMs = GATEWAY_STREAM_IDLE_TIMEOUT_MS) {','// src/main/features/apiGateway/objectStream.ts');
+    guard('async function processObjectMessage(config, createAdapter) {','await startup;');
+    guard('transportRetry: (message, state) => require_streamManager.planModelTransportRetry','telemetry: require_observability.createPiTelemetry');
+    guard('async streamSdkText(request, signal, extraFeatures, reportTransportFailure) {','const agent = new require_streamManager.Agent({');
+    guard('async generateTextWithMode(request, extraFeatures, mode, onTextDelta) {','const mediaCapabilities = require_streamManager.resolveMediaCapabilities(model);');
+    const final=changeCaller(changeDefaults(src,once),once);
+    const from='apiKeyFallbacks,\n\t\t\t\tretryPolicy,';
+    sub(from,from+'\n\t\t\t\tcherryProvider:provider.id,\n\t\t\t\tcherryReceipt: request.apiKeyOverride === void 0 ? credentialReceipt : undefined,',2);
+    if(work!==final)throw Error('caller');
+  }else if(prefix.endsWith('AgentSessionMessageService-')){
+    guard('function serializeNestedProviderErrorAtDepth(value, depth) {','function serializeNestedProviderError(value) {');
+    title='智能体预览消息';guard('var RetryPartDataSchema = ','var ComposerMessageFileTokenPayloadSchema = ');changeStatusSchema(src,once);
+  }else if(prefix.endsWith('useMessageActivityState-')||prefix.endsWith('useMessageListRenderConfig-')){
+    title='实时预览';guard('var RetryStatusBlock = ({ data }) => {','var RetryStatusBlock_default =');changeStatusBlock(src,once);
+  }else if(prefix.endsWith('ModelService-')){
+    title='服务商设置';guard('resolveApiKey(providerId, override) {','var providerService = new ProviderService();');changeService(src,once);
+  }else if(prefix.endsWith('/ProviderSettings-')){
+    guard('function ProviderList({ selectedProviderId, filterModeHint, onSelectProvider, onCustomProviderCreated }) {','// src/renderer/pages/settings/ProviderSettings/hooks/providerSetting/useProviderEnable.ts');
+    guard('var ENDPOINT_TYPE_LABEL_KEYS = {','// src/renderer/pages/settings/ProviderSettings/ConnectionSettings/ApiHost.tsx');
+    title='密钥管理界面';guard('function ProviderApiKeyListDrawer(','// src/renderer/pages/settings/ProviderSettings/ConnectionSettings/AuthenticationSectionContent.tsx');changeDrawer(src,once,pref);
+  }else if(name===general){
+    title='通用设置';guard('id: "setting-general-retry-enabled"','checked: retryBackoffEnabled,');changeGeneral(src,once);
+  }else if(prefix.endsWith('/streamManager-')){
+    title='模型重试与流式处理';
+    guard('function serializeError(error) {','// src/main/ai/runtime/aiSdk/loop/localToolTerminalOutcome.ts');
+    guard('function createRetryableWrap(options) {','// src/main/ai/runtime/aiSdk/retry/retryPolicy.ts');
+    guard('function readRetryPolicy() {','// src/main/core/window/types.ts');
+    guard('var RetryableLanguageModel = class','// node_modules/.pnpm/ai-retry@');
+    guard('function resolveApiKeyFallbacks(apiKeys, credentialReceipt, apiKeyOverride) {','// src/main/ai/runtime/aiSdk/retry/buildFallbackModels.ts');
+    guard('function createModelRetryEvents(publish, diagnosticContext, signal) {','// src/main/ai/runtime/aiSdk/retry/createRetryableWrap.ts');
+    changeRetry(src,once);
+  }else changeDefaults(src,once);
+  if(work!==target)throw Error('incomplete '+prefix);
+  parts.push({prefix,title,stock:sha(src),updated:sha(target),rules,guards});
+}
+fs.writeFileSync(path.join(__dirname,'Rules.json'),JSON.stringify({parts,prefName}));
+console.log('Verified '+parts.length+' modules, '+parts.reduce((n,p)=>n+p.rules.length,0)+' edits, '+parts.reduce((n,p)=>n+p.guards.length,0)+' compatibility checks.');

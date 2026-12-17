@@ -1,6 +1,6 @@
 'use strict';
-// Only endpoint names and addresses enter a plan. Read fresh settings just before writing.
-function cherryProtocolPlan(p,mode,target,drop=false){
+// A view has only display metadata and an equality check; a write plan is always rebuilt from a fresh provider.
+function cherryProtocolPlan(p,mode,target,drop=false,viewOnly=false){
   const chat=ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,res=ENDPOINT_TYPE.OPENAI_RESPONSES;
   if(!p?.id||![chat,res].includes(target)||!['switch','default','delete'].includes(mode))return null;
   if(!isProviderSettingsListVisibleProvider(p)||isCherryAIProvider(p)||isLoginBasedProvider(p)||(p.authType&&p.authType!=='api-key'))return null;
@@ -8,11 +8,24 @@ function cherryProtocolPlan(p,mode,target,drop=false){
   const addr=k=>typeof configs[k]?.baseUrl==='string'?configs[k].baseUrl.trim():'';
   if(!addr(chat)&&!addr(res))return null;
   const primary=getProviderHostTopology(p).primaryEndpoint;
-  const label=k=>k===chat?'OpenAI':k===res?'Responses':'其他';
-  const valid=k=>!!addr(k)&&validateApiHost(addr(k));
-  const host=k=>{try{return new URL(addr(k)).host}catch{return ''}};
+  const label=k=>{
+    if(k===chat||k===res)return k===chat?'OpenAI':'Responses';
+    if(k&&k===ENDPOINT_TYPE.ANTHROPIC_MESSAGES)return 'Anthropic';
+    if(k&&k===ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT)return 'Gemini';
+    return '其他';
+  };
+  const parse=k=>{
+    const value=addr(k);if(!value)return null;
+    try{const url=new URL(value);return /^https?:$/.test(url.protocol)?url:null}catch{return null}
+  };
+  const valid=k=>!!parse(k)&&validateApiHost(addr(k));
+  const host=k=>parse(k)?.host??'';
+  // For deletion show the removed endpoint and the retained default, even if it isn't the opposite protocol.
+  const left=mode==='delete'?target:mode==='default'?primary:source;
+  const right=mode==='delete'?(primary===target?source:primary):target;
   const row={id:p.id,name:getFancyProviderName(p)||p.name||p.id,enabled:p.isEnabled===true,primary,from:label(primary),
-    host:host(primary)||host(target)||host(source),status:[addr(chat)&&'OpenAI',addr(res)&&'Responses'].filter(Boolean).join(' + ')};
+    sourceLabel:label(left),sourceHost:host(left),targetLabel:label(right),targetHost:host(right),
+    status:[addr(chat)&&'OpenAI',addr(res)&&'Responses'].filter(Boolean).join(' + ')};
   const skip=note=>({...row,note});
   const desired=label(target),other=label(source);
   const patch={};let next=primary,removed,copyFrom,note;
@@ -30,8 +43,8 @@ function cherryProtocolPlan(p,mode,target,drop=false){
     if(!addr(target)){
       if(mode==='default')return skip('尚未配置 '+desired+' 地址');
       if(!valid(source))return skip('原地址无效');
-      const url=new URL(addr(source));
-      if(url.username||url.password||url.search||url.hash||addr(source).endsWith('#')||/\/(?:responses|chat\/completions)\/?$/i.test(url.pathname))return skip('完整请求路径或特殊地址，请手动配置');
+      const url=parse(source);
+      if(url.username||url.password||/[?#]/.test(addr(source))||/\/(?:responses|chat\/completions)\/?$/i.test(url.pathname))return skip('完整请求路径或特殊地址，请手动配置');
       copyFrom=addr(source);
       patch.endpointConfigs={...configs,[target]:{...configs[target],baseUrl:copyFrom}};
     }else if(!valid(target))return skip('目标地址无效，请先修正');
@@ -44,27 +57,46 @@ function cherryProtocolPlan(p,mode,target,drop=false){
   }
   if(next!==primary)patch.defaultChatEndpoint=next;
   if(removed){patch.endpointConfigs??={...configs};delete patch.endpointConfigs[removed]}
-  // Keep only a signature of the two relevant endpoints in the UI. Never include credentials or headers.
-  const signature=JSON.stringify([p.id,p.presetProviderId,p.name,p.isEnabled,primary,configs[chat],configs[res],addr(primary)]);
-  return {...row,note,signature,next,removed,copyFrom,patch};
+  // Compare all settings of the affected pair, but let unrelated endpoints be merged from the last read.
+  const signature=JSON.stringify([mode,target,drop,p.id,p.presetProviderId,p.name,p.isEnabled,p.defaultChatEndpoint,primary,configs[chat],configs[res],addr(primary)]);
+  const summary={...row,note,next,removed,to:label(next),targetHost:copyFrom?row.sourceHost:row.targetHost};
+  // Don't expose raw URLs, headers or a stale endpoint map as renderable/searchable review data.
+  if(viewOnly)return {...summary,canApply:true,matches:value=>value===signature};
+  return {...summary,signature,copyFrom,patch};
 }
 async function cherryProtocolApply(row,action,read,readPreset,save,readModels){
   // An inherited endpoint would be re-created from the registry on the next read.
   let sent=false;
   try{
-    if(!row?.patch)return '已跳过';
+    if(!row?.patch&&!row?.canApply)return '已跳过';
+    const replan=provider=>{
+      const plan=cherryProtocolPlan(provider,action.mode,action.target,action.drop);
+      if(!plan?.patch||plan.removed!==row.removed||plan.next!==row.next)return null;
+      const matches=row.matches?row.matches(plan.signature):plan.signature===row.signature&&plan.copyFrom===row.copyFrom;
+      return matches?plan:null;
+    };
     if(row.removed){
-      const preset=await readPreset(row.id);
-      if(!preset||!Object.prototype.hasOwnProperty.call(preset,'endpointConfigs'))return '无法核实预设，已跳过';
-      if(preset.endpointConfigs?.[row.removed])return '内置端点不可删除，已跳过';
+      const preset=await readPreset(row.id),endpoints=preset?.endpointConfigs;
+      if(!preset||!Object.prototype.hasOwnProperty.call(preset,'endpointConfigs')||
+         (endpoints!==null&&(!endpoints||typeof endpoints!=='object'||Array.isArray(endpoints))))return '无法核实预设，已跳过';
+      if(endpoints&&Object.prototype.hasOwnProperty.call(endpoints,row.removed))return '内置端点不可删除，已跳过';
     }
-    const fresh=await read(row.id);
-    const plan=cherryProtocolPlan(fresh,action.mode,action.target,action.drop);
-    if(!plan?.patch||plan.signature!==row.signature||plan.removed!==row.removed||plan.next!==row.next||plan.copyFrom!==row.copyFrom)return '配置已变化，已跳过';
+    const stale='配置已变化，已跳过';
+    let fresh=await read(row.id),plan=replan(fresh);
+    if(!plan)return stale;
     if(plan.removed){
       const models=await readModels?.(row.id);
-      if(!Array.isArray(models)||models.some(m=>!m||typeof m!=='object'||(m.endpointTypes!=null&&!Array.isArray(m.endpointTypes))))return '无法核实模型协议，已跳过';
+      const knownModel=m=>{
+        if(!m||typeof m!=='object'||Array.isArray(m)||(m.providerId!=null&&m.providerId!==row.id))return false;
+        const types=m.endpointTypes;
+        return types==null||(Array.isArray(types)&&types.every(t=>typeof t==='string'&&t&&t===t.trim()));
+      };
+      if(!Array.isArray(models)||!models.every(knownModel))return '无法核实模型协议，已跳过';
       if(models.some(m=>m.endpointTypes?.includes(plan.removed)))return '有模型使用该固定协议，已跳过';
+      // endpointConfigs is a whole-map replacement. Discard the pre-model snapshot, and
+      // don't await anything else between the final provider read and sending the patch.
+      fresh=await read(row.id);plan=replan(fresh);
+      if(!plan)return stale;
     }
     sent=true;
     await save(row.id,plan.patch);
@@ -73,6 +105,7 @@ async function cherryProtocolApply(row,action,read,readPreset,save,readModels){
     if(plan.removed&&current.endpointConfigs?.[plan.removed])return '端点仍存在，请检查';
     const expected=plan.patch.endpointConfigs??fresh.endpointConfigs;
     for(const [key,value] of Object.entries(expected??{})){
+      if(value&&!current.endpointConfigs?.[key])return '端点变化，请检查';
       if(value?.baseUrl&&current.endpointConfigs?.[key]?.baseUrl!==value.baseUrl)return '地址变化，请检查';
     }
     return '已完成';
@@ -99,14 +132,14 @@ function CherryProtocolPanel({providers,close}){
     for(const p of providers??[]){
       if(!p||seen.has(p.id))continue;
       seen.add(p.id);
-      const row=cherryProtocolPlan(p,mode,target,drop);
+      const row=cherryProtocolPlan(p,mode,target,drop,true);
       if(row)result.push(row);
     }
-    return result.sort((a,b)=>Number(!!b.patch)-Number(!!a.patch)||Number(b.enabled)-Number(a.enabled));
+    return result.sort((a,b)=>Number(!!b.canApply)-Number(!!a.canApply)||Number(b.enabled)-Number(a.enabled));
   },[providers,mode,target,drop]);
   const needle=query.trim().toLowerCase();
-  const visible=rows.filter(x=>(!onlyEnabled||x.enabled)&&(!needle||[x.name,x.host,x.from,x.status].join(' ').toLowerCase().includes(needle)));
-  const allowed=visible.filter(x=>x.patch),chosen=allowed.filter(x=>selected.has(x.id));
+  const visible=rows.filter(x=>(!onlyEnabled||x.enabled)&&(!needle||[x.name,x.sourceHost,x.targetHost,x.from,x.status].some(v=>String(v).toLowerCase().includes(needle))));
+  const allowed=visible.filter(x=>x.canApply),chosen=allowed.filter(x=>selected.has(x.id));
   const all=allowed.length>0&&chosen.length===allowed.length;
   const reset=()=>{setSelected(new Set());setReports(null);setReview(null)};
   const toggle=id=>setSelected(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next});
@@ -133,6 +166,7 @@ function CherryProtocolPanel({providers,close}){
   const segment=(list,current,choose)=>h('div',{className:'rounded-lg bg-muted/50',style:{display:'grid',gridTemplateColumns:'repeat('+list.length+',minmax(0,1fr))',padding:3,gap:2}},list.map(([id,name])=>h('button',{key:id,type:'button','aria-pressed':current===id,onClick:()=>{if(id!==current){reset();choose(id)}},className:'rounded-md text-xs '+(current===id?'bg-background shadow-sm text-foreground':'text-muted-foreground hover:text-foreground'),style:{minHeight:30,padding:'3px 4px'}},name)));
   const checkbox=(checked,onChange,text,disabled=false)=>h('label',{style:{...line,cursor:disabled?'default':'pointer'},className:'text-xs'},h('input',{type:'checkbox',checked,disabled,onChange:e=>onChange(e.target.checked),style:{accentColor:'var(--primary)'}}),text);
   const button=(label,fn,disabled=false,variant='outline')=>h(Button,{type:'button',variant,size:'sm',disabled,onClick:fn},label);
+  const endpoint=(role,label,host)=>h('div',{className:muted+(review?'':' truncate'),style:{overflowWrap:'anywhere'},title:host||undefined},role+' '+label+' · '+(host||'—'));
   const list=review??visible;
   const good=reports?[...reports.values()].filter(s=>s==='已完成').length:0;
   const footer=h('div',{style:{...line,justifyContent:'space-between',width:'100%',flexWrap:'wrap'}},
@@ -145,17 +179,19 @@ function CherryProtocolPanel({providers,close}){
         segment([[chat,'OpenAI（Chat）'],[res,'Responses']],target,setTarget),
         h('div',{className:muted,style:{lineHeight:1.6}},description),
         mode==='switch'?checkbox(drop,v=>{reset();setDrop(v)},'同时删除原协议端点'):null,
-        h(Input,{type:'search',value:query,onChange:e=>{reset();setQuery(e.target.value)},placeholder:'搜索名称、域名或协议','aria-label':'搜索服务商',autoComplete:'off',className:'h-8 text-xs'}),
+        h(Input,{type:'search',value:query,onChange:e=>{reset();setQuery(e.target.value)},placeholder:'搜索名称、源/目标主机或协议','aria-label':'搜索服务商',autoComplete:'off',spellCheck:false,className:'h-8 text-xs'}),
         h('div',{style:{...line,justifyContent:'space-between'}},checkbox(all,v=>setSelected(new Set(v?allowed.map(x=>x.id):[])),'全选可操作项 ('+allowed.length+')',!allowed.length),checkbox(onlyEnabled,v=>{reset();setEnabled(v)},'仅已启用'))):
-       h('div',{style:block},h('strong',{className:'text-sm'},actionLabel+' · '+to),h('div',{className:muted},description)),
+       h('div',{style:block},h('strong',{className:'text-sm'},actionLabel+' · '+to),h('div',{className:muted},reports?'已完成项显示核实后的默认协议，其他项显示预览时的信息。':description)),
       destructive&&!reports?h('div',{className:'text-xs text-destructive',style:{lineHeight:1.6}},'将移除端点及其专用设置。保留服务商、模型和密钥。内置预设、模型固定使用的端点会跳过。'):null,
       h('div',{className:'rounded-lg border border-border',style:{minWidth:0,maxHeight:review?'49vh':'max(136px,calc(100vh - 425px))',overflowY:'auto'}},
         list.length?list.map(x=>{
-          const outcome=reports?.get(x.id),inactive=!review&&!x.patch;
+          const outcome=reports?.get(x.id),done=outcome==='已完成',inactive=!review&&!x.canApply;
+          const defaults=done?'默认 '+x.to:outcome?'预览时默认 '+x.from:'默认 '+x.from+(!review?'':x.primary===x.next?'（不变）':' → '+x.to);
+          const sourceRole=done&&x.removed?'已删除':mode==='delete'?(outcome?'拟删除':'删除'):'源';
           return h(review?'div':'label',{key:x.id,style:{...line,padding:'9px 10px',gap:9,cursor:review||inactive?'default':'pointer',opacity:inactive?0.62:1},className:'border-b border-border/60 last:border-b-0'},
-            review?null:h('input',{type:'checkbox',disabled:inactive,'aria-label':x.name,checked:!!x.patch&&selected.has(x.id),onChange:()=>toggle(x.id),style:{accentColor:'var(--primary)'}}),
-            h('div',{style:{...block,gap:3,flex:1}},h('div',{style:{...line,justifyContent:'space-between'}},h('span',{className:'truncate text-sm font-medium',title:x.name},x.name),h('span',{className:muted,style:{whiteSpace:'nowrap'}},x.enabled?'':'未启用 · ','默认 ',x.from)),
-              h('div',{className:muted+' truncate'},x.status,x.host?' · '+x.host:''),
+            review?null:h('input',{type:'checkbox',disabled:inactive,'aria-label':x.name,checked:!!x.canApply&&selected.has(x.id),onChange:()=>toggle(x.id),style:{accentColor:'var(--primary)'}}),
+            h('div',{style:{...block,gap:3,flex:1}},h('div',{style:{...line,justifyContent:'space-between',flexWrap:'wrap'}},h('span',{className:'truncate text-sm font-medium',title:x.name},x.name),h('span',{className:muted},(x.enabled?'':'未启用 · ')+defaults)),
+              endpoint(sourceRole,x.sourceLabel,x.sourceHost),endpoint(mode==='delete'?'保留':'目标',x.targetLabel,x.targetHost),
               h('div',{className:'text-xs '+(outcome&&outcome!=='已完成'?'text-destructive':inactive?'text-muted-foreground':'text-primary')},outcome??(reports?'等待处理':x.note))));
         }):h('div',{className:muted,style:{padding:18,textAlign:'center'}},'暂无匹配的 OpenAI 服务商')),
       h('div',{className:muted},'仅调整服务商端点。模型单独指定的协议保持原样。')));

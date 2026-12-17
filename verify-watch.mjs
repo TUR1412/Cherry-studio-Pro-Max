@@ -26,3 +26,13 @@ await (async()=>{
  assert(middlewareSignal&&middlewareSignal!==parent.signal);const passedParts=[];for await(const p of passed.stream)passedParts.push(p.type);assert.deepEqual(passedParts,['text-delta','finish']);
  console.log('No-header timeout, 5-minute-equivalent idle timeout, cancel, progress-reset, heartbeat-only timeout, middleware signal preservation PASS');
 })();
+
+{
+  for(const item of [{type:'text-delta',delta:''},{type:'reasoning-delta',delta:'  '},{type:'stream-start'},{type:'response-metadata'},{type:'ping'}]){
+    let running,cleared=false;
+    const src=new ReadableStream({start(c){running=setInterval(()=>c.enqueue(item),8)},cancel(){clearInterval(running);cleared=true}});
+    const bail=setTimeout(()=>clearInterval(running),200);
+    try{await assert.rejects(once(40,async()=>({stream:src})),e=>e.name==='TimeoutError');assert(cleared)}finally{clearInterval(running);clearTimeout(bail)}
+  }
+  console.log('Empty text, blank reasoning, repeated stream-start, metadata and ping do not renew idle timer PASS');
+}

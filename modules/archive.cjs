@@ -82,7 +82,10 @@ function plan(original) {
   replace(core,src=>changeCaller(changeDefaults(src,once),once));
   for (const name of [find(/^out\/renderer\/assets\/PreferenceService-[\w-]+\.js$/,'"chat.retry.max_attempts": 3,'),find(/^out\/renderer\/assets\/preferenceSchemas-[\w-]+\.js$/,'"chat.retry.max_attempts": 3,')])replace(name,changeDefaults);
   replace(service,changeService);
-  replace(drawer,src=>changeDrawer(src,once,prefImport));
+  const hook=find(/^out\/renderer\/assets\/useProvider-[\w-]+\.js$/,'function useProviderMutations(providerId) {');
+  ensure(text(drawer).includes('from "./'+hook.split('/').pop()+'"'),'密钥管理入口已更改');
+  replace(hook,require('./key-batch.cjs').changeKeyMutations);
+  replace(drawer,src=>require('./key-batch.cjs').changeBatchView(changeDrawer(src,once,prefImport),once));
   replace(general,changeGeneral);replace(runtime,changeRetry);
   replace(find(/^out\/main\/AgentSessionMessageService-[\w-]+\.js$/,'var RetryPartDataSchema = zod.discriminatedUnion('),changeStatusSchema);
   for (const prefix of ['useMessageActivityState','useMessageListRenderConfig']){

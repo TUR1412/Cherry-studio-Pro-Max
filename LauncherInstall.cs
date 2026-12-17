@@ -7,6 +7,13 @@ using System.Text;
 // Only the interactive external launcher constructs this transaction. The paths are never CLI inputs.
 internal sealed class LauncherInstall : IDisposable
 {
+    private const string Released350 = "bb99e8a6de90f7d487c7b57375eb594ff7167082482c91ce81044156fd387850";
+    private const string Preview350B = "63c6dad4d4bfdc67d39a16b7bdc57620b4217281431b3efbc2ac8247f6527802";
+    private const string Preview350A = "ad3d96bad18ec60f98d03ebd1b1e8b642af2984d46c2ea5a89c2f2b6a7e27cbd";
+    private const string Old349 = "209baafd2386f1dfa9870d528acaf3bd30192dc8ab7e45b879e5d9a1fba00cf4";
+    private const string Old348 = "1472cc790055dacd7e6cc60f5943522d7f2ef7b709f7640405edc1530e8e8214";
+    private const string Old347 = "fc9a13d087691ab42029d0ad3a7b0434cec53eebca7a243fa7d0741c61c2b667";
+    private const string Old346 = "f725e8cdfbaecb177402932ef9e652c35f13eda9a2937e0ce2b7b9bfd9c4866e";
     private const string Old345 = "680a0cfe57fa1090fd850d4ce3039b8360b331a133099660c36053f172e98662";
     private const string Old3 = "97fa9967cdff269176b51dd092b112bb27bc1790d0049570214cb7796e5ee871";
     internal const string Caption = "Cherry Studio 增强版";
@@ -47,7 +54,7 @@ internal sealed class LauncherInstall : IDisposable
         installedHash = PatchEngine.HashFile(source);
         previousHash = Existing(destination);
         // A similar file name, icon or version string is not proof of ownership.
-        Require(previousHash == null || previousHash == installedHash || previousHash == Old345 || previousHash == Old3);
+        Require(previousHash == null || previousHash == installedHash || previousHash == Released350 || previousHash == Preview350B || previousHash == Preview350A || previousHash == Old349 || previousHash == Old348 || previousHash == Old347 || previousHash == Old346 || previousHash == Old345 || previousHash == Old3);
         if (previousHash != null && previousHash != installedHash) {
             string legacy = Path.Combine(root, "legacy");
             PatchEngine.CheckPath(legacy, true);

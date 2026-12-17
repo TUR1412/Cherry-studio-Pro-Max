@@ -10,9 +10,9 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Cherry Studio 增强版")]
-[assembly: System.Reflection.AssemblyDescription("CherryPlus 本地增强启动器 V3.4.6")]
-[assembly: System.Reflection.AssemblyVersion("3.4.6.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.4.6.0")]
+[assembly: System.Reflection.AssemblyDescription("CherryPlus 本地增强启动器 V3.5.1")]
+[assembly: System.Reflection.AssemblyVersion("3.5.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.5.1.0")]
 
 // Compile as a Windows GUI application with .NET Framework 4.8, /target:winexe.
 // The GUI and its non-interactive status check share a single launch decision.
@@ -107,7 +107,7 @@ internal sealed class PlusSession
     internal bool CanInstall { get { return IsSetup && !busy && !Problem && kind != "unknown"; } }
     internal bool CanRestore { get { return kind == "current" || kind == "old"; } }
     internal bool CanRemember { get { return !IsSetup && !direct && (fault == "compatibility" || fault == "access") && hash.Length == 64 && !busy && !CanRestore; } }
-    internal string Mode { get { return direct ? "直接启动" : kind == "current" ? "增强版 V3.4.6" : kind == "old" ? "旧版增强" : kind == "stock" ? "官方原版" : "待检查"; } }
+    internal string Mode { get { return direct ? "直接启动" : kind == "current" ? "增强版 V3.5.1" : kind == "old" ? "旧版增强" : kind == "stock" ? "官方原版" : "待检查"; } }
     internal string Summary { get { return "Cherry Studio  " + version + "     ·     " + Mode + (busy ? "     ·     正在运行" : ""); } }
     internal string Report {
         get {
@@ -158,10 +158,23 @@ internal sealed class PlusSession
         return true;
     }
 
-    private void Forget(string marker)
+    // Validate BOTH launch preferences before publishing either the shortcut or ASAR.
+    // Stash only our own empty marker files; move them back if any later guard fails.
+    private void StageMarker(string file, ref string staged)
     {
-        if (HasMarker(marker)) { Guard(); File.Delete(marker); }
-        direct = false;
+        if (!HasMarker(file)) return;
+        Guard();
+        string tmp = PatchEngine.Temp(file);
+        File.Move(file, tmp);
+        staged = tmp;
+        if (!HasMarker(tmp)) throw new InvalidDataException("启动偏好已变化。");
+    }
+    private void EndMarker(string file, string staged, bool committed)
+    {
+        if (staged == null) return;
+        if (committed) { PatchEngine.Clean(staged); return; }
+        if (!HasMarker(file)) File.Move(staged, file);
+        else if (HasMarker(staged)) PatchEngine.Clean(staged);
     }
 
     private void Guard()
@@ -184,7 +197,7 @@ internal sealed class PlusSession
     private bool Describe()
     {
         if (IsSetup) {
-            Title = busy ? "请先退出 Cherry Studio" : kind == "old" ? "升级到增强版 V3.4.6" : "安装 Cherry Studio 增强版 V3.4.6";
+            Title = busy ? "请先退出 Cherry Studio" : kind == "old" ? "升级到增强版 V3.5.1" : "安装 Cherry Studio 增强版 V3.5.1";
             Detail = busy ? "请先保存工作，从系统托盘完全退出 Cherry Studio，再点“重新检查”。安装器不会关闭正在运行的会话。" :
                 "此为非官方增强。将先备份官方原件或验证已有备份，再应用增强并打开程序。\r\n\r\n" +
                 "启动器位置  %LOCALAPPDATA%\\CherryRetry\\CherryPlus.exe\r\n" +
@@ -260,13 +273,24 @@ internal sealed class PlusSession
                     }
                 }
             } else {
-                using (LauncherInstall transaction = installing ? setup : null) {
-                    hash = PatchEngine.Apply(exe, archive, originals, hash, Guard, transaction);
-                    if (transaction != null) { transaction.Accept(); setup = null; }
+                string sourceStaged = null, targetStaged = null, target = null;
+                try {
+                    using (LauncherInstall transaction = installing ? setup : null) {
+                        hash = PatchEngine.Apply(exe, archive, originals, hash, Guard, transaction, delegate(string next) {
+                            target = Marker(next);
+                            HasMarker(target);
+                            StageMarker(marker, ref sourceStaged);
+                            if (target != marker) StageMarker(target, ref targetStaged);
+                            Guard();
+                        });
+                        changed = true;
+                        if (transaction != null) { transaction.Accept(); setup = null; }
+                    }
+                    direct = false; kind = "current";
+                } finally {
+                    try { EndMarker(target, targetStaged, changed); }
+                    finally { EndMarker(marker, sourceStaged, changed); }
                 }
-                changed = true; kind = "current";
-                if (direct) Forget(marker);
-                Forget(Marker(hash));
             }
             return Open();
         } catch (Exception e) {
@@ -313,7 +337,7 @@ internal sealed class PlusPanel : Form
     {
         session = model;
         SuspendLayout();
-        Text = "Cherry Studio 增强版 V3.4.6";
+        Text = "Cherry Studio 增强版 V3.5.1";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterScreen;
         MaximizeBox = false; MinimizeBox = false;

@@ -10,7 +10,7 @@ const id='743976864fbfd5abe28196dbcd7670aed1f8a7bbc38b25917c079bf245c7fe5a';
 const stock=fs.readFileSync(require('./modules/archive.cjs').stockFile(process.argv[2]));
 if(sha(stock)!==id)throw Error('original');
 const source=unpack(stock),test=plan(stock);
-console.log('Expected V3.4.6 artifact:',test.hash);
+console.log('Expected V3.5.1 artifact:',test.hash);
 const parts=[];
 const general=[...test.changes.keys()].find(p=>p.includes('/general-'));
 const pref=source.text(general).split('\n').find(t=>/^import .* as usePreference,/.test(t));
@@ -33,6 +33,8 @@ for(const [name,data] of test.changes){
   function guard(from,to){const a=src.indexOf(from),b=src.indexOf(to,a+1);if(a<0||b<a)throw Error('guard '+from);guards.push({from,to,hash:sha(normalize(src.slice(a,b)))})}
   if(name==='out/main/main.js'){
     title='主程序与智能体';
+    guard('var AddProviderApiKeySchema = zod.strictObject({','"/providers/:id/order": {');
+    guard('this.ipcHandle(require_LoggerService.IpcChannel.Preference_Set, async (event, key, value)', 'this.ipcHandle(require_LoggerService.IpcChannel.Preference_GetMultipleRaw,');
     guard('function createCallerRetryWrap(','function createCaptureContext(');
     guard('var PreferenceSeeder = class','// src/main/data/db/seeding/seeders/presetProviderSeeder.ts');
     guard('const onFailure = request.requestOptions?.onModelTransportFailure;','async streamSdkText(request, signal, extraFeatures, reportTransportFailure) {');
@@ -45,7 +47,7 @@ for(const [name,data] of test.changes){
     guard('async generateTextWithMode(request, extraFeatures, mode, onTextDelta) {','const mediaCapabilities = require_streamManager.resolveMediaCapabilities(model);');
     const final=changeCaller(changeDefaults(src,once),once);
     const from='apiKeyFallbacks,\n\t\t\t\tretryPolicy,';
-    sub(from,from+'\n\t\t\t\tcherryProvider:provider.id,\n\t\t\t\tcherryReceipt: request.apiKeyOverride === void 0 ? credentialReceipt : undefined,',2);
+    sub(from,from+'\n\t\t\t\tcherryProvider:provider.id,cherryEndpoint:require_streamManager.getReplayEndpoint(endpointType,sdkConfig),cherrySelected:endpointType,\n\t\t\t\tcherryReceipt: request.apiKeyOverride === void 0 ? credentialReceipt : undefined,',2);
     if(work!==final)throw Error('caller');
   }else if(prefix.endsWith('AgentSessionMessageService-')){
     guard('function serializeNestedProviderErrorAtDepth(value, depth) {','function serializeNestedProviderError(value) {');
@@ -54,10 +56,13 @@ for(const [name,data] of test.changes){
     title='实时预览';guard('var RetryStatusBlock = ({ data }) => {','var RetryStatusBlock_default =');changeStatusBlock(src,once);
   }else if(prefix.endsWith('ModelService-')){
     title='服务商设置';guard('resolveApiKey(providerId, override) {','var providerService = new ProviderService();');changeService(src,once);
+  }else if(prefix.endsWith('/useProvider-')){
+    title='密钥批量操作';guard('function useProviderMutations(providerId) {','function useProviderAuthConfig(providerId) {');
+    require('./modules/key-batch.cjs').changeKeyMutations(src,once);
   }else if(prefix.endsWith('/ProviderSettings-')){
     guard('function ProviderList({ selectedProviderId, filterModeHint, onSelectProvider, onCustomProviderCreated }) {','// src/renderer/pages/settings/ProviderSettings/hooks/providerSetting/useProviderEnable.ts');
     guard('var ENDPOINT_TYPE_LABEL_KEYS = {','// src/renderer/pages/settings/ProviderSettings/ConnectionSettings/ApiHost.tsx');
-    title='密钥管理界面';guard('function ProviderApiKeyListDrawer(','// src/renderer/pages/settings/ProviderSettings/ConnectionSettings/AuthenticationSectionContent.tsx');changeDrawer(src,once,pref);
+    title='密钥管理界面';guard('function ProviderApiKeyListDrawer(','// src/renderer/pages/settings/ProviderSettings/ConnectionSettings/AuthenticationSectionContent.tsx');require('./modules/key-batch.cjs').changeBatchView(changeDrawer(src,once,pref),once);
   }else if(name===general){
     title='通用设置';guard('id: "setting-general-retry-enabled"','checked: retryBackoffEnabled,');changeGeneral(src,once);
   }else if(prefix.endsWith('/streamManager-')){

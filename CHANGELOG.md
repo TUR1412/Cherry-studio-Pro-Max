@@ -4,7 +4,7 @@
 
 ## 3.5.1 — Windows x64 · Cherry Studio 2.2.8
 
-[下载 / Download](https://github.com/TUR1412/Cherry-studio-Pro-Max/raw/refs/tags/v3.5.1/CherryPlus.exe) · [SHA-256](SHA256SUMS) · [源码 / Source](https://github.com/TUR1412/Cherry-studio-Pro-Max/tree/v3.5.1)
+[下载 / Download](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.1/CherryPlus.exe) · [SHA-256](SHA256SUMS) · [源码 / Source](https://github.com/TUR1412/CherryPlus/tree/v3.5.1)
 
 ### 自 3.4.6 以来
 
@@ -32,7 +32,7 @@ Offline cases cover Chat, Agents, Pi Durable, rotation across 66 synthetic keys,
 
 ## 3.4.6 — 历史版本 / Previous public snapshot
 
-[原始提交 / Original commit](https://github.com/TUR1412/Cherry-studio-Pro-Max/tree/05a643227650b31411288b20f7c9d75298bf70008827e8637aba5ff703c31659) · [原版校验值 / Original digest](https://github.com/TUR1412/Cherry-studio-Pro-Max/blob/05a643227650b31411288b20f7c9d75298bf70008827e8637aba5ff703c31659/SHA256SUMS)
+[原始提交 / Original commit](https://github.com/TUR1412/CherryPlus/tree/05a643227650b31411288b20f7c9d75298bf70008827e8637aba5ff703c31659) · [原版校验值 / Original digest](https://github.com/TUR1412/CherryPlus/blob/05a643227650b31411288b20f7c9d75298bf70008827e8637aba5ff703c31659/SHA256SUMS)
 
 ```text
 f725e8cdfbaecb177402932ef9e652c35f13eda9a2937e0ce2b7b9bfd9c4866e  CherryPlus.exe

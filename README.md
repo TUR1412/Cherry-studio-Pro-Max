@@ -4,9 +4,11 @@
 
 # CherryPlus 3.5.1　让请求有始有终。
 
+**增强版作者与维护者：[TUR1412](https://github.com/TUR1412)**　·　[3.5.1 发布提交](https://github.com/TUR1412/CherryPlus/commit/21cf72314c9e35734fed4008ffc6e7b82e4af11ef67b0583ff40823a7151c02f)　·　[源码研究仓库 CherryProMax](https://github.com/TUR1412/CherryProMax)
+
 智能体已经执行了十几步，下一次模型响应却在半路断了。**你不应该为了这一段回答，重新发送整条任务。** CherryPlus 在可以安全重试时撤回草稿，用已提交的上下文重跑当前模型步骤。需要你判断的地方，才停下来说明原因。
 
-**[下载 CherryPlus.exe · Windows x64](https://github.com/TUR1412/Cherry-studio-Pro-Max/raw/refs/tags/v3.5.1/CherryPlus.exe)**　／　[SHA-256](SHA256SUMS)　／　[安装与还原](#安装与还原)　／　[问题反馈](https://github.com/TUR1412/Cherry-studio-Pro-Max/issues)
+**[下载 CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.1/CherryPlus.exe)**　／　[SHA-256](SHA256SUMS)　／　[安装与还原](#安装与还原)　／　[问题反馈](https://github.com/TUR1412/CherryPlus/issues)
 
 > [!IMPORTANT]
 > 只适配已核验的 **Cherry Studio 2.2.8 · Windows x64**。这是非官方、未签名的本地补丁启动器，会备份并修改 `resources/app.asar`，不是插件，也不包含完整客户端。其他版本、平台或未识别的第三方修改不在支持范围内。
@@ -73,8 +75,16 @@
 
 </details>
 
-## 项目与许可
+## 三个项目，分别看什么？
 
-**CherryPlus 作者与维护者：[TUR1412](https://github.com/TUR1412)**。目标很简单：暂时出错时，让程序自己恢复；涉及费用、权限和不可撤销的操作时，让使用者看得清、停得下。
+| 你想做什么 | 去哪里 | 谁负责 |
+| :--- | :--- | :--- |
+| 下载增强版、看补丁源码与复现测试 | [CherryPlus](https://github.com/TUR1412/CherryPlus)（本仓库） | TUR1412 开发并维护的独立增强版 |
+| 对照上游源码、准备可独立审阅的改动 | [CherryProMax](https://github.com/TUR1412/CherryProMax) | TUR1412 维护的个人 Fork；`main` 跟踪上游，`pro-max` 用于集成准备 |
+| 下载官方客户端、查原版代码 | [Cherry Studio](https://github.com/CherryHQ/cherry-studio) | CherryHQ 及原项目贡献者 |
+
+**已经交付的增强功能以本仓库的版本标签为准。** Fork 的分支名不代表功能已经移植，发布补丁也不代表上游已采纳。要核对具体改动，可从 [3.5.1 的重试实现](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/modules/retry.cjs)、[导入与批量管理](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/modules/key-batch.cjs) 和[离线回归](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/verify351.mjs) 开始。
+
+## 项目与许可
 
 原版 [Cherry Studio](https://github.com/CherryHQ/cherry-studio/tree/v2.2.8) 由 CherryHQ 及其贡献者开发。程序图标与上游衔接代码归原作者；本项目独立维护，不代表 CherryHQ。修改及分发遵循 [AGPL-3.0](LICENSE)。[查看构建方法、验证边界与源码](BUILD.md)。

@@ -4,9 +4,11 @@
 
 # CherryPlus 3.5.1 · Let the request finish.
 
+**Enhancement author and maintainer: [TUR1412](https://github.com/TUR1412)** · [3.5.1 release commit](https://github.com/TUR1412/CherryPlus/commit/21cf72314c9e35734fed4008ffc6e7b82e4af11ef67b0583ff40823a7151c02f) · [Source work in CherryProMax](https://github.com/TUR1412/CherryProMax)
+
 An agent has completed ten steps. On the next one, the model stream cuts out. **You shouldn't have to resubmit the whole task for one missing answer.** Where replay is safe, CherryPlus withdraws the draft and retries the current model step from committed context. When a decision needs your input, it stops and tells you why.
 
-**[Download CherryPlus.exe · Windows x64](https://github.com/TUR1412/Cherry-studio-Pro-Max/raw/refs/tags/v3.5.1/CherryPlus.exe)**　/　[SHA-256](SHA256SUMS)　/　[Installation](#installation-and-restore)　/　[Report a problem](https://github.com/TUR1412/Cherry-studio-Pro-Max/issues)
+**[Download CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.1/CherryPlus.exe)**　/　[SHA-256](SHA256SUMS)　/　[Installation](#installation-and-restore)　/　[Report a problem](https://github.com/TUR1412/CherryPlus/issues)
 
 > [!IMPORTANT]
 > Only the verified **Cherry Studio 2.2.8 · Windows x64** build is supported. This unofficial, unsigned launcher backs up and patches the installed `resources/app.asar`. It is not a plugin and does not include the full application. Other versions, platforms and unrecognized third-party modifications are unsupported.
@@ -73,8 +75,16 @@ Open **Settings → Model services → Provider → API key management**. Use on
 
 </details>
 
-## Project and license
+## Which repository do I need?
 
-**CherryPlus creator and maintainer: [TUR1412](https://github.com/TUR1412)**. Recover automatically from temporary failures. Keep cost, permissions and irreversible operations visible and under the user's control.
+| Goal | Repository | Ownership |
+| :--- | :--- | :--- |
+| Download the launcher, inspect the patch or run regression tests | [CherryPlus](https://github.com/TUR1412/CherryPlus) (this repository) | Independent enhancements by TUR1412 |
+| Compare source with upstream and prepare reviewable changes | [CherryProMax](https://github.com/TUR1412/CherryProMax) | TUR1412's fork; `main` tracks upstream, `pro-max` is for integration work |
+| Download the official app or inspect its original code | [Cherry Studio](https://github.com/CherryHQ/cherry-studio) | CherryHQ and the original contributors |
+
+**Use this repository's tags to see what shipped.** A branch name does not imply a completed source port, and a patch release does not imply upstream acceptance. Start with [the 3.5.1 retry wrapper](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/modules/retry.cjs), [key import and management](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/modules/key-batch.cjs) or [offline regressions](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/verify351.mjs).
+
+## Project and license
 
 [Cherry Studio](https://github.com/CherryHQ/cherry-studio/tree/v2.2.8) is developed by CherryHQ and its contributors. The application icon and upstream integration code belong to their original authors. This independent project is not endorsed by CherryHQ. Modifications and redistribution are covered by [AGPL-3.0](LICENSE). [Build, verification limits and source](BUILD.md).

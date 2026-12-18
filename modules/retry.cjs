@@ -11,6 +11,7 @@ function cherryBaseFailure(error) {
   const facts=cherryFacts(error),{text}=facts;
   const policy= /content[ _-]?(?:filter|policy|moderation|safety|blocked|violation)|safety[ _-]?(?:block|filter|policy|violation|system|check)|policy[ _-]?(?:violation|blocked|restriction)|responsible[ _-]?ai|output_blocked|prohibited_content|prompt[ _-]?(?:blocked|filter)|moderation_blocked|\b(?:safety|recitation|blocklist|guardrail|moderation)\b|(?:blocked|rejected|violates?).{0,60}(?:policy|policies|guidelines)|安全(?:策略|拦截|限制|审核|审查|检查|过滤|风控)|内容.{0,12}(?:违规|审核|政策|策略|安全|过滤|敏感|拦截)|触发.{0,10}(?:风控|审查)|上游.{0,12}拦截|敏感词|违反.{0,12}(?:规定|政策|策略)/i.test(text);
   const permanent= /(?:account|user|organization|project|workspace)[_ -]?(?:is[_ -]?)?(?:blocked|deactivated|suspended|disabled|banned)|(?:账号|账户|用户).{0,10}(?:禁用|封禁|冻结|欠费)|(?:balance|credits?)[_ -]?(?:exhausted|depleted)|credit balance is too low|insufficient[_ -]?(?:(?:account|project)[_ -]?)?(?:quota|balance|credit|funds)|quota[_ -]?exhausted|billing[_ -]?hard[_ -]?limit|context[_ -]length[_ -]exceeded|invalid[_ -]api[_ -]key|permission[_ -]denied|access[_ -]denied|do not have access|no access to|unauthorized|余额不足|额度不足|无权限|没有权限/.test(text);
+  if(!policy&&facts.explicit===401&&!facts.untrustedCause&&!facts.relay&&!facts.quoted&&!facts.sharedBilling&&!facts.hardQuota)facts.accountState=cherryAuthEvidence(error);
   return {error,text,policy,permanent,facts};
 }
 function cherryKeyVerdict(failure) {
@@ -82,6 +83,7 @@ function cherryCooldownGate(provider,receipt,notify,cfg,slot){
     validate(){if(receipt&&health.current?.(receipt)===false)throw cherryStale(slot)},
     observe(error){
       const e=getTerminalModelError(error),facts=cherryFacts(e);
+      if(facts.explicit===401)cherryObserveAuth(health,receipt,error,false);
       if(facts.noRetry||facts.denied||facts.untrustedCause||cherryLockedFailure(error))return;
       const shared=cherrySharedQuota(facts),balance=cherryBalanceFallback(facts);
       const now=Date.now(),timing=cherryRetryTiming(e,facts,now);
@@ -110,7 +112,7 @@ function changeRetry(code, once) {
   const edit=(old,next)=>{code=once(code,old,next)};
   const inject=(anchor,extra)=>edit(anchor,anchor+'\n'+extra);
   const {cherryRetryCodes}=require('./settings.cjs');
-  const definitions=[cherryRetryCodes,cherryFailure,cherryBaseFailure,cherryKeyVerdict,cherryVerdictText,cherryTransient,cherryRetryTiming,cherryStale,cherryWireHint,cherryRouteMessage,cherryRetryPlan,cherryCooldownGate,...Object.values(match),...Object.values(streamPlan),...Object.values(require('./atomic.cjs'))].map(fn=>fn.toString()).join('\n');
+  const definitions=[cherryRetryCodes,cherryFailure,cherryBaseFailure,cherryKeyVerdict,cherryVerdictText,cherryTransient,cherryRetryTiming,cherryStale,cherryWireHint,cherryRouteMessage,cherryRetryPlan,cherryCooldownGate,require('./live-keys.cjs').cherryLiveKeys,...Object.values(match),...Object.values(streamPlan),...Object.values(require('./atomic.cjs'))].map(fn=>fn.toString()).join('\n');
   inject('var RETRY_BASE_DELAY_MS = 1e3;',definitions);
   const plain='return {\n\t\tname: null,\n\t\tmessage: require_AgentSessionMessageService.getSafeProviderErrorMessage({ data: error })';
   edit(plain,'const piCategory=cherryPiCategory(error,require_errorCategory.classifyErrorCategory);\n\t'+plain.replace('name: null,','name: null,\n\t\t...(piCategory?{statusCode:400,providerErrorCategory:piCategory}:{}),'));
@@ -172,7 +174,7 @@ function changeRetry(code, once) {
     'if (this.options.cherryStopPolicy) {',
     '  const failure=cherryFailure(error);',
     '  const stale=cherryStale.slots?.has(failure.error)===true;',
-    '  if(cherryLockedFailure(error)&&!(stale&&this.options.cherryPool&&this.options.cherryLoop))blocked=true;',
+    '  if(cherryLockedFailure(error)&&!(stale&&(this.options.cherryPool||this.options.cherryReselect)&&this.options.cherryLoop))blocked=true;',
     '  const response=this.options.cherryDecide?.(failure);',
     '  const reason=cherryKeyVerdict(failure);',
     '  blocked = blocked || callOptions.abortSignal?.aborted || failure.policy || failure.facts.noRetry || (failure.facts.relay && !reason) || (!stale&&["stop","abort","policy","path"].includes(response));',
@@ -206,14 +208,37 @@ function changeRetry(code, once) {
   edit(next,'cherryReceipt: built.credentialReceipt, cherryRoute: built.replayRouteId, cherryEndpoint: built.endpointType,\n'+next);
   edit('if (args.request.apiKeyOverride !== void 0 || !("id" in args.primaryCredentialReceipt)) return [];',
     'if (args.request.apiKeyOverride !== void 0 || !args.primaryCredentialReceipt?.id || !["explicit","matched"].includes(args.primaryCredentialReceipt.attribution)) return [];');
-  edit('return resolveApiKeyFallbacks(require_ModelService.providerService.getApiKeys(args.provider.id, { enabled: true }), args.primaryCredentialReceipt).map((key) => async () => {',
-    'const cherryEnabled=require_ModelService.providerService.getApiKeys(args.provider.id, { enabled: true });\nconst cherryChoices=resolveApiKeyFallbacks(cherryEnabled, args.primaryCredentialReceipt).map((key) => async () => {');
-  edit('args.primaryCredentialReceipt).map((key) => async () => {',[
-    'args.primaryCredentialReceipt).map((key) => {',
-    'const current=require_ModelService.providerService.cherryHealth.ticket(args.provider.id,key.id);',
-    'return async () => { if(!current()) return null;'
-  ].join('\n'));
-  edit('repairToolCall: built.options.repairToolCall\n\t\t};\n\t});','repairToolCall: built.options.repairToolCall\n\t\t};\n\t}; });\nconst enabled=cherryEnabled.filter(k=>k.isEnabled);\nObject.defineProperties(cherryChoices,{cherryIds:{value:[args.primaryCredentialReceipt.id,...resolveApiKeyFallbacks(enabled,args.primaryCredentialReceipt).map(k=>k.id)]},cherryFirst:{value:enabled.findIndex(k=>k.id===args.primaryCredentialReceipt.id)},cherryTotal:{value:enabled.length},cherryVerified:{value:enabled.every(k=>!!k.id)&&new Set(enabled.map(k=>k.id)).size===enabled.length}});\nreturn cherryChoices;');
+  // Reuse the existing same-route builder on a confirmed local list change.
+  const makePool='return resolveApiKeyFallbacks(require_ModelService.providerService.getApiKeys(args.provider.id, { enabled: true }), args.primaryCredentialReceipt).map((key) => async () => {';
+  edit(makePool,`const service=require_ModelService.providerService, health=service.cherryHealth;
+const cherryEnabled=service.getApiKeys(args.provider.id, { enabled: true });
+const cherryBuild=(key)=>{
+  const current=health.ticket(args.provider.id,key.id);
+  return async () => { if(!current()) return null;`);
+  edit('repairToolCall: built.options.repairToolCall\n\t\t};\n\t});',`repairToolCall: built.options.repairToolCall
+    };
+  };
+};
+const enabled=cherryEnabled.filter(k=>k.isEnabled), owner=args.primaryCredentialReceipt;
+const others=resolveApiKeyFallbacks(enabled,owner),cherryChoices=others.map(cherryBuild);
+const verified=enabled.every(k=>!!k.id)&&new Set(enabled.map(k=>k.id)).size===enabled.length;
+Object.defineProperties(cherryChoices,{
+  cherryIds:{value:[owner.id,...others.map(k=>k.id)]},cherryFirst:{value:enabled.findIndex(k=>k.id===owner.id)},
+  cherryTotal:{value:enabled.length},cherryVerified:{value:verified}
+});
+if(verified && health?.revision && health?.current && owner.attribution==='explicit'){
+  const provider=args.provider.id, valid=health.ticket(provider,null);
+  Object.defineProperty(cherryChoices,'cherryLive',{value:{
+    owner,initial:health.revision(provider),version:()=>health.revision(provider),current:()=>health.current(owner),
+    read(){
+      if(!valid())throw cherryLocked('服务商已变更，请重新发起请求');
+      const entries=service.getApiKeys(provider,{enabled:true}).filter(k=>k.isEnabled===true);
+      if(entries.some(k=>!k.id)||new Set(entries.map(k=>k.id)).size!==entries.length)throw cherryLocked('密钥列表不一致，请检查服务商设置');
+      return entries.map(k=>({id:k.id,build:cherryBuild(k)}));
+    }
+  }});
+}
+return cherryChoices;`);
   edit('const primary = withActivation(base, options.onPrimaryActivated);',
     'const currentReceipt=r=>!r || require_ModelService.providerService.cherryHealth?.current?.(r)!==false;');
   inject('const onRetry = events.report;',[
@@ -222,15 +247,16 @@ function changeRetry(code, once) {
     '  const failure=cherryFailure(context.current.error),facts=failure.facts;',
     '  const phase=cherryToolBoundary.interrupted?.has(failure.error);',
     '  const slot=cherryStale.slots?.get(failure.error)??((selectedCredential?.index??-1)+1), nextSlot=choice.cherrySlot??slot;',
-    '  const total=apiKeyFallbacks.cherryTotal, first=apiKeyFallbacks.cherryFirst;',
-    '  const ordinal=pos=>(first+pos)%total+1;',
-    '  const known=apiKeyFallbacks.cherryVerified===true && total===credentialResolvers.length+1 && Number.isInteger(first) && first>=0 && first<total && !!options.cherryReceipt?.id && ["explicit","matched"].includes(options.cherryReceipt.attribution) && (fromPool || context.current.model===keyPoolModel || accounts.has(context.current.model));',
+    '  const view=liveKeys?.view(),total=view?view.order.length:apiKeyFallbacks.cherryTotal, first=apiKeyFallbacks.cherryFirst;',
+    '  const ordinal=pos=>view?view.ordinals.get(pos)??0:(first+pos)%total+1;',
+    '  const known=view?!!ordinal(slot)&&!!ordinal(nextSlot):apiKeyFallbacks.cherryVerified===true && total===credentialResolvers.length+1 && Number.isInteger(first) && first>=0 && first<total && !!options.cherryReceipt?.id && ["explicit","matched"].includes(options.cherryReceipt.attribution) && (fromPool || context.current.model===keyPoolModel || accounts.has(context.current.model));',
     '  const meta={at:Date.now(),wait:choice.delay??0,kind:choice.cherryKind,why:cherryStale.slots?.has(failure.error)?"key-changed":phase&&(!facts.status||facts.status>=500)?"tool-input":cherryRetryReason(facts),http:facts.status||0,',
+    '    ...(facts.explicit===401?{authHint:cherryVerdictText(failure,401)==="invalid"?"invalid":"unspecified"}:{}),',
     '    ...(cherryToolRoute(facts)?{wire:cherryWireHint(failure.error,options.cherryEndpoint)}:{}),keyNo:known?ordinal(slot):0,nextNo:known?ordinal(nextSlot):0,total:known?total:0};',
     '  events.report({...context,current:{...context.current,model:choice.model},cherryMeta:meta,cherryGate:choice.cherryGate===true},fromPool&&slot!==nextSlot?base.modelId:undefined);',
     '};',
     'const perStep=r=>{ if(!r)return; if(!calls.has(r))calls.set(r,require_ModelService.providerService.cherryHealth?.step?.(r)??r); return calls.get(r) };',
-    'const gateFor=(r,pos)=>cherryCooldownGate(options.cherryProvider,r,(ms,status)=>{',
+    'const gateFor=(r,pos)=>cherryCooldownGate(options.cherryProvider,perStep(r),(ms,status)=>{',
     '  const current={type:"error",error:{statusCode:status},model:base,options:params};',
     '  cherryWait({current,attempts:[current]},{delay:ms,cherryKind:"cooldown",cherrySlot:pos,model:base,cherryGate:true},true);',
     '},options.retryPolicy,pos);',
@@ -242,11 +268,11 @@ function changeRetry(code, once) {
     '  if(receipt) require_ModelService.providerService.cherryHealth?.fail(perStep(receipt),reason,status);',
     '};'
   ].join('\n'));
-  inject('const wrapWithRetries = (model, retries) => createRetryableModel({','cherryLoop: localLoop, cherryEndpoint:options.cherryEndpoint, cherryStopPolicy: true, cherryReport,cherryDecide,cherryWait,');
+  inject('const wrapWithRetries = (model, retries) => createRetryableModel({','cherryReselect: !!liveKeys && !credentialResolvers.length, cherryLoop: localLoop, cherryEndpoint:options.cherryEndpoint, cherryStopPolicy: true, cherryReport,cherryDecide,cherryWait,');
   const wrap='return sameModelRetries.length ? createRetryableModel({';
-  edit(wrap,'if(candidate.fallback.cherryReceipt) accounts.set(model,candidate.fallback.cherryReceipt);\n'+wrap+'\ncherryChild:true, cherryLoop: localLoop, cherryEndpoint:options.cherryEndpoint, cherryStopPolicy: true, cherryReport,cherryDecide,cherryWait,');
+  edit(wrap,'if(candidate.fallback.cherryReceipt) accounts.set(model,candidate.fallback.cherryReceipt);\nif(liveKeys&&!credentialResolvers.length)return model;\n'+wrap+'\ncherryChild:true, cherryLoop: localLoop, cherryEndpoint:options.cherryEndpoint, cherryStopPolicy: true, cherryReport,cherryDecide,cherryWait,');
   inject('const keyPoolModel = credentialResolvers.length ? createRetryableModel({','cherryPool: true, cherryLoop: localLoop, cherryEndpoint:options.cherryEndpoint, cherryStopPolicy: true, cherryReport,cherryDecide,cherryWait,');
-  inject('let activeCredential;', 'const cooling = new Map();');
+  inject('let activeCredential;', 'const cooling = new Map();const liveKeys=localLoop?cherryLiveKeys(apiKeyFallbacks,options.cherryReceipt):undefined;');
   inject('let selectedCredential = activeCredential;',`let limitAttempts=0,consecutive=0,lastFailed=-1;
 const limitedRetry=async(error,current,failedKey=false,rotateTransient=false)=>{
   const signal=current.options.abortSignal;
@@ -257,9 +283,14 @@ const limitedRetry=async(error,current,failedKey=false,rotateTransient=false)=>{
   const health=require_ModelService.providerService.cherryHealth;
   const stale=cherryStale.slots?.get(error);
   const count=credentialResolvers.length+1,start=stale??((selectedCredential?.index??-1)+1);
+  let view=liveKeys?.view();
+  if(liveKeys && !route && (stale!=null||!failedKey)){
+    try{view=liveKeys.refresh()}catch{throw cherryLocked('密钥列表已变化，无法确认最新配置。请检查服务商设置')}
+    if(view && !view.order.length)throw cherryLocked('该服务商没有已启用的密钥，请在密钥管理中检查');
+  }
   const plan=cherryRetryPlan(error,failedKey?0:limitAttempts,backoffEnabled,failedKey,options.retryPolicy);
   if(plan.delay==null)return;
-  if(failedKey)excluded.add(start);
+  if(failedKey&&!(view&&stale!=null))excluded.add(start);
   if((plan.shared||plan.sharedRate||route)&&!failedKey){
     if(plan.shared&&!localLoop)return;
     consecutive=0;lastFailed=-1;
@@ -272,10 +303,11 @@ const limitedRetry=async(error,current,failedKey=false,rotateTransient=false)=>{
   consecutive=0;lastFailed=-1;
   if(plan.independent)cooling.set(start,Math.max(cooling.get(start)??0,plan.until));
   const slots=[];
-  for(let offset=1;offset<=count;offset++){
-    const pos=(start+offset)%count;
+  const liveOrder=view?.positions(start,stale!=null);
+  for(let offset=1;offset<=(liveOrder?.length??count);offset++){
+    const pos=liveOrder?liveOrder[offset-1]:(start+offset)%count;
     if(excluded.has(pos))continue;
-    const keyId=apiKeyFallbacks.cherryIds?.[pos];
+    const keyId=view?view.ids.get(pos):apiKeyFallbacks.cherryIds?.[pos];
     const blockedUntil=Math.max(cooling.get(pos)??0,health?.deadline?.(options.cherryProvider,keyId)??0);
     const wait=Math.max(plan.independent?plan.local:plan.delay,blockedUntil-plan.now);
     slots.push({pos,wait});
@@ -291,7 +323,9 @@ const limitedRetry=async(error,current,failedKey=false,rotateTransient=false)=>{
       return {...meta,model:reset};
     }
     let fallback;
-    try{fallback=await credentialResolvers[pos-1]()}catch(cause){
+    const resolve=view?view.resolvers.get(pos):credentialResolvers[pos-1];
+    if(!resolve)continue;
+    try{fallback=await resolve()}catch(cause){
       if(signal?.aborted||cherryLockedFailure(cause))throw cause;
       const init=cherryFailure(cause),result=cherryDecide(init);
       if(result==='abort')throw cause;
@@ -299,7 +333,7 @@ const limitedRetry=async(error,current,failedKey=false,rotateTransient=false)=>{
       continue;
     }
     if(!fallback||!currentReceipt(fallback.cherryReceipt)||signal?.aborted)continue;
-    if(apiKeyFallbacks.cherryIds&&fallback.cherryReceipt?.id!==apiKeyFallbacks.cherryIds[pos])continue;
+    if((view||apiKeyFallbacks.cherryIds)&&fallback.cherryReceipt?.id!==(view?view.ids.get(pos):apiKeyFallbacks.cherryIds[pos]))continue;
     if(options.primaryReplayRouteId&&options.primaryReplayRouteId!==fallback.cherryRoute)continue;
     if(options.cherrySelected&&options.cherrySelected!==fallback.cherryEndpoint)continue;
     return {...meta,model:wrapCredential({index:pos-1,fallback}),options:fallback.options};
@@ -325,6 +359,23 @@ if(cherryKeyVerdict(details)||cherryPool401(details))return route?undefined:limi
 if(!cherryShouldRetry(decision))return;
 if(details.facts.status===429||details.facts.nestedRate)return limitedRetry(error,current);
 if(localLoop||decision==='model'||decision==='capacity'||decision==='transport'||details.facts.status>=500||error?.isRetryable===true)return limitedRetry(error,current,false,true);`);
+  // For a call started with a single credential, use the same safe retry
+  // boundary only after a local edit. Unchanged single-key requests stay native.
+  const single='const retries = [...sameModelRetries.map((rule) => (context) => selectedCredential && context.current.model === keyPoolModel ? void 0 : rule(context)), ...crossModelRetries];';
+  inject(single,`if(liveKeys&&!credentialResolvers.length&&!route){
+  retries.unshift(async({current,attempts})=>{
+    if(!isErrorAttempt(current)||current.options.abortSignal?.aborted||!liveKeys.changed())return;
+    const error=getTerminalModelError(current.error);
+    if(cherryStale.slots?.has(error))return limitedRetry(error,current,true);
+    if(current.model!==primary&&!accounts.has(current.model))return;
+    const failure=cherryFailure(error),decision=cherryDecide(failure);
+    if(!cherryShouldRetry(decision)||cherryLockedFailure(error)||cherryKeyVerdict(failure))return;
+    if(!liveKeys.view() && current.model===primary){
+      limitAttempts=Math.max(0,attempts.length-1);lastFailed=0;consecutive=limitAttempts;
+    }
+    return limitedRetry(error,current,false,!(failure.facts.status===429||failure.facts.nestedRate));
+  });
+}`);
   // A definitive failure must not escape through a user-selected alternative model.
   inject('if (!await canSwitchModel.evaluate(context)) return;',
     'if(!cherryShouldRetry(cherryDecision(getTerminalModelError(context.current.error),cherryFailure(context.current.error),localLoop?options.retryPolicy.localCodes:[],localLoop?options.retryPolicy.localRules:[],options.cherryProvider)))return;');
@@ -371,9 +422,9 @@ if(localLoop||decision==='model'||decision==='capacity'||decision==='transport'|
     '}else publish?.(event);'
   ].join('\n'));
   edit('if (ai.APICallError.isInstance(error) && error.statusCode !== void 0) reason = `http ${error.statusCode}: ${error.message}`;\n\t\t\telse if (error instanceof Error) reason = `${error.name}: ${error.message}`;',
-    'if (error) reason = cherryFacts(error).status ? "HTTP "+cherryFacts(error).status : "请求中断，准备重试";');
+    'if(error){const f=cherryFailure(error),s=f.facts.status;reason=s?"HTTP "+s:"请求中断，准备重试";if(s===401)reason+=" · "+(f.facts.accountState?.code||(cherryVerdictText(f,401)==="invalid"?"INVALID_CREDENTIAL":"AUTH_UNSPECIFIED"))}');
   edit('attempt: attempts.length + 1,\n\t\t\t\treason','attempt: context.cherryGate ? localAttempt : ++localAttempt,\n\t\t\t\treason');
-  inject('var MAX_RETRY_ATTEMPTS = 10;','readRetryPolicy.cherrySignal=cherrySignal;readRetryPolicy.cherryResume=cherryResume;');
+  inject('var MAX_RETRY_ATTEMPTS = 10;','readRetryPolicy.cherrySignal=cherrySignal;readRetryPolicy.cherryResume=cherryResume;readRetryPolicy.cherryObserveAuth=cherryObserveAuth;');
   return code;
 }
 module.exports={changeRetry,cherryBaseFailure,cherryVerdictText};

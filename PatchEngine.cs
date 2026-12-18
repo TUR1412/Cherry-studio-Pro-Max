@@ -8,7 +8,10 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 
 public static partial class PatchEngine {
-    public const string Revision = "cherry-local-3.5.1";
+    public const string Revision = "cherry-local-3.5.4";
+    internal const string V353 = "b1736c3ade2748e184ac484236c0a588b4e39c1866ed9df8b592f153ea810e94";
+    internal const string V352 = "2e4c0240861e2f69062fc4e47c479287263ab5b1659a4e281a46d9b80207c426";
+    internal const string V351 = "635bc328bab66b2514758a57a595389178ea60a4b04a00e77875a13c74912f1d";
     internal const string Version = "2.2.8";
     // The only supported official Windows x64 executable and ASAR pair.
     internal const string Stock = "743976864fbfd5abe28196dbcd7670aed1f8a7bbc38b25917c079bf245c7fe5a";
@@ -30,7 +33,7 @@ public static partial class PatchEngine {
     static readonly Dictionary<string,string> LegacyRevisions = new Dictionary<string,string>(StringComparer.Ordinal) {
         {V1,null}, {V2,"key-health-2.0"}, {V3,"cherry-local-3.0"}, {V34,"cherry-local-3.4"},
         {V341,"cherry-local-3.4.1"}, {V342,"cherry-local-3.4.2"}, {V343,"cherry-local-3.4.3"},
-        {V344,"cherry-local-3.4.4"}, {V345,"cherry-local-3.4.5"}, {V346,"cherry-local-3.4.6"}, {V347,"cherry-local-3.4.7"}, {V348,"cherry-local-3.4.8"}, {V349,"cherry-local-3.4.9"}, {V350,"cherry-local-3.5.0"}
+        {V344,"cherry-local-3.4.4"}, {V345,"cherry-local-3.4.5"}, {V346,"cherry-local-3.4.6"}, {V347,"cherry-local-3.4.7"}, {V348,"cherry-local-3.4.8"}, {V349,"cherry-local-3.4.9"}, {V350,"cherry-local-3.5.0"}, {V351,"cherry-local-3.5.1"}, {V352,"cherry-local-3.5.2"}, {V353,"cherry-local-3.5.3"}
     };
     public sealed class Receipt {
         public string stock {get;set;}

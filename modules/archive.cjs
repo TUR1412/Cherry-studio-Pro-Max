@@ -86,6 +86,8 @@ function plan(original) {
   ensure(text(drawer).includes('from "./'+hook.split('/').pop()+'"'),'密钥管理入口已更改');
   replace(hook,require('./key-batch.cjs').changeKeyMutations);
   replace(drawer,src=>require('./key-batch.cjs').changeBatchView(changeDrawer(src,once,prefImport),once));
+  const checks=find(/^out\/renderer\/assets\/ModelList-[\w-]+\.js$/,'function ApiKeyCheckResults(');
+  replace(checks,src=>require('./check-scope.cjs').changeCheckScope(require('./check-panel.cjs').changeCheckPanel(src,once,prefImport),once));
   replace(general,changeGeneral);replace(runtime,changeRetry);
   replace(find(/^out\/main\/AgentSessionMessageService-[\w-]+\.js$/,'var RetryPartDataSchema = zod.discriminatedUnion('),changeStatusSchema);
   for (const prefix of ['useMessageActivityState','useMessageListRenderConfig']){

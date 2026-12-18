@@ -66,7 +66,15 @@ function cherryDropHistory(rows,p,drop){
 }
 function changeKeyService(code,once){
   const anchor='var ProviderService = class {';
-  return once(code,anchor,cherryKeyToken.toString()+'\n'+cherryAppendKeys.toString()+'\n'+anchor+'\n\tcherryAppendKeys(providerId,keys,enable){return cherryAppendKeys(providerId,keys,enable)}');
+  const helpers=[cherryKeyToken,cherryAppendKeys,...Object.values(require('./key-issues.cjs')),...Object.values(require('./key-route.cjs'))];
+  const methods=[
+    'cherryAppendKeys(providerId,keys,enable){const result=cherryAppendKeys(providerId,keys,enable);if(result.added)this.cherryHealth?.changed(providerId);return result}',
+    'cherryReviewIssues(providerId,action){return cherryReviewIssues(this,providerId,action)}',
+    'cherryManageIssues(providerId,payload){return cherryManageIssues(this,providerId,payload)}',
+    'cherryStartCheck(providerId,id,ordinal){return cherryStartCandidate(this,providerId,id,ordinal)}',
+    'cherryStart(providerId,plan){return cherryStartRotation(this,providerId,plan)}'
+  ];
+  return once(code,anchor,helpers.map(fn=>fn.toString()).join('\n')+'\n'+anchor+'\n\t'+methods.join('\n\t'));
 }
 function changeKeyHandlers(code,once){
   const anchor='var AddProviderApiKeySchema = zod.strictObject({';
@@ -77,6 +85,12 @@ function changeKeyHandlers(code,once){
     if(next.length!==before.length)await this.set(key,next);
     return before.length-next.length;
   }`);
+  const get='const parsed = ListProviderApiKeysQuerySchema.parse(query ?? {});';
+  code=once(code,get,`if(query?.cherryStartId!==undefined && Object.keys(query).length===2)return require_ModelService.providerService.cherryStartCheck(params.providerId,query.cherryStartId,query.ordinal);
+if(query?.cherryReview!==undefined && Object.keys(query).length===1)return require_ModelService.providerService.cherryReviewIssues(params.providerId,query.cherryReview);\n`+get);
+  const put='const parsed = ReplaceProviderApiKeysSchema.parse(body);';
+  code=once(code,put,`if(body?.cherryStart!==undefined && Object.keys(body).length===1)return require_ModelService.providerService.cherryStart(params.providerId,body.cherryStart);
+if(body?.cherryManage!==undefined && Object.keys(body).length===1)return require_ModelService.providerService.cherryManageIssues(params.providerId,body.cherryManage);\n`+put);
   const post='const parsed = AddProviderApiKeySchema.parse(body);';
   code=once(code,post,`if(body?.cherryAppendKeys!==undefined)return require_ModelService.providerService.cherryAppendKeys(params.providerId,body.cherryAppendKeys,body.enable);\n`+post);
   const a=code.indexOf('"/providers/:providerId/api-keys/:keyId": {'),b=code.indexOf('"/providers/:id/order":',a);
@@ -88,7 +102,7 @@ function changeKeyHandlers(code,once){
 }
 function changeKeyMutations(code,once){
   const add='addApiKey: (0, import_react.useCallback)(async (key, label) => {';
-  code=once(code,add,`cherryImportKeys: (keys,enable)=>addApiKeyTrigger({params:{providerId},body:{cherryAppendKeys:keys,enable}}),\n\t\t`+add);
+  code=once(code,add,`cherryManageKeys: payload=>replaceApiKeysTrigger({params:{providerId},body:{cherryManage:payload}}),\n\t\tcherryImportKeys: (keys,enable)=>addApiKeyTrigger({params:{providerId},body:{cherryAppendKeys:keys,enable}}),\n\t\t`+add);
   const del='deleteApiKey: (0, import_react.useCallback)(async (keyId) => {';
   const pat='updateApiKey: (0, import_react.useCallback)(async (keyId, updates) => {';
   for(const [anchor,name] of [[del,'deleteApiKeyTrigger'],[pat,'updateApiKeyTrigger']]){
@@ -155,56 +169,10 @@ function CherryImportKeys({providerId,entries,submit,persist,close,busy,complete
         h(Button,{type:'button',size:'sm',disabled:disable||!summary?.add,onClick:confirm},'确认导入 '+(summary?.add||0)+' 把'))));
 }
 module.exports={cherryImportPlan,cherryKeyToken,CherryImportKeys,changeKeyService,changeKeyHandlers,changeKeyMutations,cherryDropHistory,cherryAppendKeys,cherryCanChange};
-// Glue separate from the native per-row editor. Key lists and health actions
-// stay scoped to the currently open provider and the current filter.
+// Add only the import form and its local parser. The full drawer is shared
+// between the renderer build and the component tests.
 function changeBatchView(code,once){
-  const edit=(a,b)=>{code=once(code,a,b)};
   const anchor='function keyOverview(p,items,rows){';
-  edit(anchor,[cherryKeyToken,cherryImportPlan,CherryImportKeys].map(fn=>fn.toString()).join('\n')+'\n'+anchor);
-  edit('  if(!entries.length)return null;',`  if(!entries.length)return h('button',{type:'button',className:'text-primary text-xs',onClick:show,'aria-haspopup':'dialog'},'导入 / 管理');`);
-  edit('const { addApiKey, updateApiKey, deleteApiKey } = useProviderMutations(providerId);','const { addApiKey, updateApiKey, deleteApiKey, cherryImportKeys } = useProviderMutations(providerId);');
-  edit('const [rows,setHealthRows]=useCherryHealthPref("chat.retry.local_health_v2",{optimistic:false});',`const [rows]=useCherryHealthPref("chat.retry.local_health_v2",{optimistic:false});
-const [keyPanel,setKeyPanel]=import_react.useState(''),[importNotice,showImport]=import_react.useState('');
-const importing=open&&keyPanel==='import';
-import_react.useLayoutEffect(()=>{setKeyPanel('');showImport('')},[providerId,open]);`);
-  edit('providerId,open,state,rows,persist,updateApiKey,deleteApiKey,setHealthRows,pending,histories,issues});','providerId,open,state,rows,persist,updateApiKey,deleteApiKey,pending,histories,issues});');
-  edit('function useCherryKeyActions({providerId,open,state,rows,persist,updateApiKey,deleteApiKey,setHealthRows,pending,histories,issues})','function useCherryKeyActions({providerId,open,state,rows,persist,updateApiKey,deleteApiKey,pending,histories,issues})');
-  edit(`if(keep.length!==data.latest.length)await setHealthRows(keep);
-      if(data.latest.length-keep.length<chosen.size)toast.warning('已跳过发生变化的记录');`, `let done=0;
-      if(keep.length!==data.latest.length){
-        const retained=new Set(keep);
-        const drop=data.latest.filter(row=>!retained.has(row)).map(row=>JSON.stringify(row));
-        done=await window.api.preference.set(pref,{cherryHistory:'clear',providerId,drop});
-      }
-      if(live.current===session){
-        if(!Number.isInteger(done)||done<0||done>chosen.size)throw Error('无法核实清除结果');
-        setReport('清除历史：成功 '+done+' · 跳过 '+(chosen.size-done));
-        if(done<chosen.size)toast.warning('已跳过发生变化的记录');
-      }`);
-  edit(`if(remove)await deleteApiKey(id);
-          else await updateApiKey(id,{isEnabled:false});`, `const check=JSON.stringify([flag.at,flag.reason,flag.status,isEnabled]);
-          const outcome=remove?await deleteApiKey(id,check):await updateApiKey(id,{isEnabled:false},check);
-          if(outcome?.cherrySkipped)continue;`);
-  const tools='import_react.createElement(KeyHealthTools,{state,tab,select,query,search,disabled:saving||!!draft,automatic,setAuto,pending,histories,issues,...keyActions})';
-  edit(tools,`importing?import_react.createElement(CherryImportKeys,{providerId,entries:apiKeys,submit:cherryImportKeys,persist,busy:saving,close:()=>setKeyPanel(''),complete:msg=>{setKeyPanel('');select('all');search('');showImport(msg)}},providerId):import_react.createElement(KeyHealthTools,{state,tab,select,query,search,disabled:saving||!!draft,automatic,setAuto,pending,histories,issues,...keyActions,panel:keyPanel,notice:importNotice,mode:id=>{showImport('');setKeyPanel(id)}})`);
-  edit('className: apiKeyListClasses.listWrap,','className: apiKeyListClasses.listWrap,style:importing?{display:"none"}:undefined,');
-  edit('disabled: !!draft || saving || !!review,','style:importing?{display:"none"}:undefined,disabled: !!draft || saving || !!review || importing,');
-  edit('function KeyHealthTools({state,tab,select,query,search,disabled:busy,','function KeyHealthTools({state,tab,select,query,search,panel,notice,mode,disabled:busy,');
-  edit(`['issues','待处理',state.active.length]`,`['issues','异常',state.bad.length-state.history.length]`);
-  edit(`tab==='issues'?state.active:`,`tab==='issues'?state.bad.filter(k=>state.flags.get(k.id)?.historical!==true):`);
-  edit('暂无待处理密钥','暂无异常密钥');
-  const tabs=`h('div',{'aria-label':'密钥筛选'`;
-  edit(tabs,`h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}},
-      h(Button,{type:'button',variant:'outline',size:'sm',disabled,onClick:()=>mode('import')},'一键导入'),
-      h(Button,{type:'button',variant:panel==='manage'?'secondary':'outline',size:'sm',disabled,'aria-expanded':panel==='manage',onClick:()=>mode(panel==='manage'?'':'manage')},'一键管理')),
-    notice?h('div',{role:'status',className:'text-xs text-primary'},notice):null,
-    `+tabs);
-  edit(`:histories.length||issues.length?h('div',{style:{...row,gap:4,justifyContent:'flex-end'}},`, `:panel==='manage'?h('div',{className:'rounded-lg bg-muted/40',style:{display:'grid',gap:6,padding:8}},
-        h('div',{className:'text-xs text-muted-foreground'},issues.length||histories.length?'仅作用于当前筛选 · 红色异常 '+issues.length+' · 历史 '+histories.length:'当前筛选没有异常或历史记录'),
-        h('div',{style:{...row,gap:4,justifyContent:'flex-start'}},`);
-  edit(`'删除异常密钥 '+issues.length):null):null,`,`'删除异常密钥 '+issues.length):null)):null,`);
-  edit('report?h(\'div\',{role:\'status\'', '!notice&&report?h(\'div\',{role:\'status\'');
-  edit('账户余额不足、网络错误与临时限流不计。','明确的单账户余额不足会标记；纯限流、共享或范围不明的额度不计。关闭自动停用仍保留标记。');
-  return code;
+  return once(code,anchor,[cherryKeyToken,cherryImportPlan,CherryImportKeys].map(fn=>fn.toString()).join('\n')+'\n'+anchor);
 }
 module.exports.changeBatchView=changeBatchView;

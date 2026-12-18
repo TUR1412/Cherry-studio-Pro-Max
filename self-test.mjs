@@ -213,6 +213,8 @@ const openAiSource=main('ai-sdk-openai');
 const providerTransform=part(openAiSource,8923,9725);
 const checkAdded=openAiSource.indexOf('function isResponseOutputItemAddedChunk$1(');
 const transformMcp=new Function('options',openAiSource.slice(checkAdded,openAiSource.indexOf('\n}',checkAdded)+2)+'\nreturn ({'+providerTransform+'}).transform;');
+const {verifyLiveKeys}=await import('./verify-live-keys.mjs');
+await verifyLiveKeys({ai,make,updated,agentInput,createLocalHealth,augmented});
 await verify34({ai,make,updated,agentInput,createLocalHealth,audit,gatewayFallback,after,localRules,mm,stream,newMain,once,transformMcp});
 await import('./verify-watch.mjs');
 await import('./verify-timing.cjs');

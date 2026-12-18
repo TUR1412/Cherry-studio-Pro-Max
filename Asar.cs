@@ -120,7 +120,7 @@ public static class Asar {
             Require(Hash(output)==Field(info,"updated"),title+"生成结果不符。");
             Update(e,output);changed++;
         }
-        Require(changed==11,"增强模块数量异常。");
+        Require(changed==12,"增强模块数量异常。");
     }
     static void Copy(Stream from,Stream to,long length,byte[] buffer){
         Require(length>=0,"ASAR 文件重叠。");

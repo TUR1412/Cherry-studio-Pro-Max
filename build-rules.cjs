@@ -10,7 +10,7 @@ const id='743976864fbfd5abe28196dbcd7670aed1f8a7bbc38b25917c079bf245c7fe5a';
 const stock=fs.readFileSync(require('./modules/archive.cjs').stockFile(process.argv[2]));
 if(sha(stock)!==id)throw Error('original');
 const source=unpack(stock),test=plan(stock);
-console.log('Expected V3.5.1 artifact:',test.hash);
+console.log('Expected V3.5.4 artifact:',test.hash);
 const parts=[];
 const general=[...test.changes.keys()].find(p=>p.includes('/general-'));
 const pref=source.text(general).split('\n').find(t=>/^import .* as usePreference,/.test(t));
@@ -35,7 +35,11 @@ for(const [name,data] of test.changes){
     title='主程序与智能体';
     guard('var AddProviderApiKeySchema = zod.strictObject({','"/providers/:id/order": {');
     guard('this.ipcHandle(require_LoggerService.IpcChannel.Preference_Set, async (event, key, value)', 'this.ipcHandle(require_LoggerService.IpcChannel.Preference_GetMultipleRaw,');
+    guard('async checkModel(request, options) {','async resolveTransportFor(');
     guard('function createCallerRetryWrap(','function createCaptureContext(');
+    guard('case "input-state":','case "steer-boundary":');
+    guard('deliverRuntimeChunk(entry, chunk) {','enqueueTurnChunk(turn, chunk) {');
+    guard('var ReplyLedger = class ReplyLedger {','// src/main/ai/agentSession/RootMessageProjection.ts');
     guard('var PreferenceSeeder = class','// src/main/data/db/seeding/seeders/presetProviderSeeder.ts');
     guard('const onFailure = request.requestOptions?.onModelTransportFailure;','async streamSdkText(request, signal, extraFeatures, reportTransportFailure) {');
     guard('streamSimple: (model, context, options) => {','const result = await stream.result();');
@@ -53,12 +57,19 @@ for(const [name,data] of test.changes){
     guard('function serializeNestedProviderErrorAtDepth(value, depth) {','function serializeNestedProviderError(value) {');
     title='智能体预览消息';guard('var RetryPartDataSchema = ','var ComposerMessageFileTokenPayloadSchema = ');changeStatusSchema(src,once);
   }else if(prefix.endsWith('useMessageActivityState-')||prefix.endsWith('useMessageListRenderConfig-')){
-    title='实时预览';guard('var RetryStatusBlock = ({ data }) => {','var RetryStatusBlock_default =');changeStatusBlock(src,once);
+    guard('var MessageErrorInfo = ({ partId, error, message }) => {','var ErrorBlock_default =');
+    title='实时预览与错误提示';guard('var RetryStatusBlock = ({ data }) => {','var RetryStatusBlock_default =');changeStatusBlock(src,once);
   }else if(prefix.endsWith('ModelService-')){
     title='服务商设置';guard('resolveApiKey(providerId, override) {','var providerService = new ProviderService();');changeService(src,once);
   }else if(prefix.endsWith('/useProvider-')){
     title='密钥批量操作';guard('function useProviderMutations(providerId) {','function useProviderAuthConfig(providerId) {');
     require('./modules/key-batch.cjs').changeKeyMutations(src,once);
+  }else if(prefix.endsWith('/ModelList-')){
+    title='密钥检查与结果';
+    guard('function ApiKeyCheckResults(','function ModelCheckStatus(');
+    guard('function ApiKeySelectField(','function ModelCheckDialog(');
+    guard('function ModelCheckDialog() {','function ProviderModelCheck(');
+    require('./modules/check-scope.cjs').changeCheckScope(require('./modules/check-panel.cjs').changeCheckPanel(src,once,pref),once);
   }else if(prefix.endsWith('/ProviderSettings-')){
     guard('function ProviderList({ selectedProviderId, filterModeHint, onSelectProvider, onCustomProviderCreated }) {','// src/renderer/pages/settings/ProviderSettings/hooks/providerSetting/useProviderEnable.ts');
     guard('var ENDPOINT_TYPE_LABEL_KEYS = {','// src/renderer/pages/settings/ProviderSettings/ConnectionSettings/ApiHost.tsx');

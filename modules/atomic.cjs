@@ -297,7 +297,7 @@ function cherryStepModel(model,receipt,protect,publish,gate,onDispatch,recoverEm
     // Called after the abortable wait and key activation. This is a UI update,
     // not another retry or a confirmation that the provider accepted the request.
     onDispatch?.();
-    try{return await dispatch()}catch(error){gate?.observe(error);throw error}
+    try{return await dispatch()}catch(error){if(!params.abortSignal?.aborted)gate?.observe(error);throw error}
   }
   const success=()=>{if(receipt)require_ModelService.providerService.cherryHealth?.success?.(receipt)};
   return (0,ai.wrapLanguageModel)({model,middleware:{specificationVersion:'v3',
@@ -317,7 +317,7 @@ function cherryStepModel(model,receipt,protect,publish,gate,onDispatch,recoverEm
       const response=await doStream();
       let failed=false;
       return {...response,stream:response.stream.pipeThrough(new TransformStream({transform(part,controller){
-        if(part.type==='error'){failed=true;if(part.error)gate?.observe(part.error)}
+        if(part.type==='error'){failed=true;if(!signal?.aborted&&part.error)gate?.observe(part.error)}
         if(part.type==='finish'&&!failed&&!signal?.aborted&&(part.finishReason?.unified??part.finishReason)!=='error')success();
         controller.enqueue(part);
       }}))};

@@ -10,11 +10,11 @@
 | --- | --- |
 | Official `Cherry Studio.exe` | `ebb109164c4bc2675e05c80667d31cabfb8cb15f6942910e30be9f8c5a3bbb39` |
 | Official `app.asar` | `743976864fbfd5abe28196dbcd7670aed1f8a7bbc38b25917c079bf245c7fe5a` |
-| Generated `Rules.json` | `9f9370db166bb4d604df6d21b90a3b5b9f2db2ef9d546f3f003ca976acd3ba80` |
-| Patched ASAR, 3.5.1 | `635bc328bab66b2514758a57a595389178ea60a4b04a00e77875a13c74912f1d` |
-| Distributed `CherryPlus.exe` | `2c7b60da690acd5527fe1b6bf4d945539a956a422d3152af16453edb6a3127b2` |
+| Generated `Rules.json` | `dacd54ff3a14550a30cd988cf1b4f8c0db59bc2f5096d98f93f1338e0ba17f4f` |
+| Patched ASAR, 3.5.4 | `9b2d4996d41fba78e9a22031157c074c49926cf050c7a3b884ca494788544496` |
+| Distributed `CherryPlus.exe` | `a06815aea20a685d7cea9049b63c943abc065c07230620223b1ab52cc44bdcb8` |
 
-哈希用于核对一致性，不是代码签名。 / A digest checks consistency; it is not a signature.
+使用 SHA-256 检查文件完整性。此启动器未签名。 / Use SHA-256 to verify integrity. The launcher is unsigned.
 
 ## 离线复核 / Offline verification
 
@@ -27,8 +27,13 @@ $ErrorActionPreference = 'Stop'
 function Check-Exit { if ($LASTEXITCODE -ne 0) { throw "Check failed: $LASTEXITCODE" } }
 node .\build-rules.cjs
 Check-Exit
-if ((Get-FileHash .\Rules.json).Hash -ne '9f9370db166bb4d604df6d21b90a3b5b9f2db2ef9d546f3f003ca976acd3ba80') { throw 'Rules mismatch' }
-foreach ($suite in 'verify-ui','verify-keys','verify-batch','verify-drawer351','verify-protocols','verify-preview-order','verify-wire','verify-timing') {
+if ((Get-FileHash .\Rules.json).Hash -ne 'dacd54ff3a14550a30cd988cf1b4f8c0db59bc2f5096d98f93f1338e0ba17f4f') { throw 'Rules mismatch' }
+$suites = @(
+  'verify-quick-review','verify-check-panel','verify-check-scope','verify-auth-health',
+  'verify-ui','verify-keys','verify-batch','verify-drawer351','verify-protocols',
+  'verify-preview-order','verify-input-preview','verify-refusal-card','verify-wire','verify-timing'
+)
+foreach ($suite in $suites) {
   node ".\$suite.cjs"
   Check-Exit
 }
@@ -43,13 +48,13 @@ The following build **overwrites the EXE in the source directory**. Use a separa
 ```powershell
 .\build.ps1 -Test
 Check-Exit
-.\TestLauncher.exe 635bc328bab66b2514758a57a595389178ea60a4b04a00e77875a13c74912f1d
+.\TestLauncher.exe 9b2d4996d41fba78e9a22031157c074c49926cf050c7a3b884ca494788544496
 Check-Exit
 ```
 
-`TestLauncher.exe` 使用临时安装目录、隔离桌面和模拟启动操作。若本机没有可用旧版本，测试使用合成样本。发布验证另在旧补丁安装环境中以 `installed` 模式提供已知旧启动器，覆盖升级、还原、运行保护、文件冲突与偏好回滚。不要提交生成的规则、测试器、安装记录、密钥、日志或本机目录。
+`TestLauncher.exe` 使用临时安装目录、隔离桌面和模拟启动操作。若本机没有可用旧版本，测试使用合成样本。如需验证旧版升级，可将第三个参数设为 `installed`，第四个参数填入已知旧启动器的路径。不要提交生成的规则、测试器、安装记录、密钥、日志或本机目录。
 
-`TestLauncher.exe` uses a temporary installation, isolated desktop and simulated launch actions. It can use a synthetic legacy fixture when no earlier build is available. Release checks additionally used `installed` mode and a known earlier launcher on a prior installation to cover upgrades, restore, active sessions, collisions and preference rollback. Never commit generated rules, test executables, receipts, credentials, logs or local paths.
+`TestLauncher.exe` uses a temporary installation, isolated desktop and simulated launch actions. It can use a synthetic legacy fixture when no earlier build is available. For additional upgrade checks on an earlier installation, pass `installed` as the third argument and the path to its known launcher as the fourth. Never commit generated rules, test executables, receipts, credentials, logs or local paths.
 
 ## 运行诊断 / Read-only status
 
@@ -84,6 +89,8 @@ flowchart LR
 - `modules/match.cjs`, `timing.cjs`, `retry.cjs`, `stream.cjs`: 故障分类、退避、串行轮换和调度 / classification, pacing, serial rotation and scheduling.
 - `modules/atomic.cjs`, `preview-order.cjs`, `settings.cjs`: 草稿隔离、工具边界和状态显示 / draft isolation, tool safety and status.
 - `modules/health.cjs`, `key-controls.cjs`, `key-batch.cjs`, `drawer.cjs`, `protocols.cjs`: 健康记录、密钥操作与端点管理 / health history, key actions and endpoints.
-- `tools/draw_assets.py`: 原创封面和模拟动图，独立于构建流程 / original cover and synthetic animation, separate from the build.
+- `modules/check-review.cjs`、`check-layout.cjs`、`check-panel.cjs`、`check-scope.cjs` 负责自选预检和结果筛选 / local review, scope and result filters.
+- `modules/key-search.cjs`、`key-selection.cjs`、`key-issues.cjs`、`auth-evidence.cjs` 负责定位、选择和认证诊断 / search, selection and authentication diagnostics.
+- `tools/draw_assets.py` 生成原创封面和模拟动图，独立于构建流程 / original cover and synthetic animation, separate from the build.
 
 验证使用打包逻辑、模拟响应、虚拟密钥和本地安装副本，不代表任何在线服务的成功率，也不覆盖所有 Electron 视觉状态。 / Checks use packaged code, mocked responses, fictitious keys and isolated installation copies. They do not establish live provider availability or cover every Electron rendering state.

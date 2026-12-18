@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {get}=require('./verify-emitted.cjs');
+const src=get('ModelList');
+function part(a,b){const i=src.indexOf(a),j=src.indexOf(b,i+1);assert(i>=0&&j>i,a);return src.slice(i,j)}
+const helpers=part('function cherryAuthEvidence(','function useCherryCheckPanel(')+part('function cherryReviewQuery(','function CherryCheckTabs(');
+const state=[];let index=0,chosen=[];
+const ReactMock={createElement:(tag,props,...children)=>({tag,props:props||{},children}),useState(init){const i=index++;if(!(i in state))state[i]=typeof init==='function'?init():init;return [state[i],v=>{state[i]=v}]},useMemo:f=>f(),useRef:v=>state[index++]??={current:v}};
+const desk=Function('import_react','Button','Search','Check','usePreference',helpers+';return CherryReviewDesk')(ReactMock,'button','icon','tick',()=>[[]]);
+const entries=Array.from({length:1000},(_,i)=>({id:String(i+1),key:'demo-hidden-value-'+String(i+1).padStart(4,'0'),label:'组 '+(i+1),isEnabled:i!==155}));
+const health={apiKeyEntries:entries,providerId:'demo',completedModelStatuses:[{keyResults:[{kind:'failed',credential:{entry:entries[149]},error:{statusCode:429}}]}]};
+const render=()=>{index=0;return desk({health,apply:ids=>chosen=ids})};
+const nodes=n=>Array.isArray(n)?n.flatMap(nodes):n?.tag?[n,...nodes(n.children)]:[];
+const find=f=>nodes(render()).find(f);
+const press=label=>{const b=find(x=>x.tag==='button'&&x.children.includes(label));assert(b&&!b.props.disabled,label);b.props.onClick()};
+const byNumber=n=>find(x=>x.props['aria-label']==='选择 #'+n).props;
+const q=v=>find(x=>x.props.type==='search').props.onChange({target:{value:v}});
+assert(!JSON.stringify(render()).includes('demo-hidden'));
+q('＃１５０-１６０，#200');press('全选匹配项');press('用于单项检查 (11)');assert.deepEqual(chosen,['150','151','152','153','154','155','157','158','159','160','200']);press('清空选择');
+const container=find(x=>x.props['aria-label']==='本地清单');container.props.ref.current={contains:()=>true};
+const cur={focus(){},setPointerCapture(){},ownerDocument:{elementFromPoint:i=>({closest:()=>({getAttribute:()=>String(i)})})}};
+const event={pointerId:3,currentTarget:cur,button:0,buttons:1,preventDefault(){}};
+byNumber(150).onPointerDown(event);byNumber(150).onPointerMove({...event,clientX:4});assert(byNumber(153)['aria-checked']);
+byNumber(150).onPointerMove({...event,clientX:2});byNumber(150).onPointerUp();assert(!byNumber(153)['aria-checked']);press('用于单项检查 (3)');assert.deepEqual(chosen,['150','151','152']);
+press('查看所选记录');assert(JSON.stringify(render()).includes('429 1 项'));press('返回选择');q('');press('清空选择');press('选前 N 项');press('下一页');assert(JSON.stringify(render()).includes('已选 20 项'));
+assert(src.includes('if(reviewing||needsReview||isStarting||health.isModelChecking'));assert(src.includes('entries: singleList,'));
+console.log('PASS: quick pick, ranges, mouse drag and shrink, 429, page selection, disabled guard, no credential in UI');

@@ -10,6 +10,8 @@ const defaults = {
   'chat.retry.local_independent_v2': false,
   'chat.retry.local_codes_v1': '404, 408, 425, 429, 5xx',
   'chat.retry.local_health_v2': [],
+  'chat.retry.local_auth_notes_v1': [],
+  'chat.retry.local_start_marks_v1': [],
   'chat.retry.local_auto_pause_v2': true,
   'chat.retry.local_text_rules_v3': []
 };
@@ -142,7 +144,7 @@ function changeStatusSchema(code,once){
   const anchor='const category = value instanceof ProviderContextOverflowError ? value.providerErrorCategory : require_errorCategory.classifyErrorCategory({';
   code=once(code,anchor,anchor.replace(': require_errorCategory.',': cherryPiCategory(value,require_errorCategory.classifyErrorCategory) ?? require_errorCategory.'));
   const target='var RetryPartDataSchema = zod.discriminatedUnion("state", [';
-  const meta='cherry:zod.object({firstAt:zod.number(),history:zod.array(zod.object({n:zod.number(),at:zod.number(),wait:zod.number(),http:zod.number(),why:zod.enum(["limited","auth","balance","empty","cpu","timeout","stream","busy","capacity","server","model","request","retry","tool-input","shared-quota","tool-route","key-changed"]),wire:zod.enum(["chat","responses","chat-config","responses-config","responses-event","unknown"]).optional(),kind:zod.enum(["safe","cooldown","race","independent"]),keyNo:zod.number(),nextNo:zod.number(),total:zod.number(),startedAt:zod.number().optional()})).min(1).max(6)}).optional()';
+  const meta='cherry:zod.object({firstAt:zod.number(),history:zod.array(zod.object({n:zod.number(),at:zod.number(),wait:zod.number(),http:zod.number(),authHint:zod.enum(["invalid","unspecified"]).optional(),why:zod.enum(["limited","auth","balance","empty","cpu","timeout","stream","busy","capacity","server","model","request","retry","tool-input","shared-quota","tool-route","key-changed"]),wire:zod.enum(["chat","responses","chat-config","responses-config","responses-event","unknown"]).optional(),kind:zod.enum(["safe","cooldown","race","independent"]),keyNo:zod.number(),nextNo:zod.number(),total:zod.number(),startedAt:zod.number().optional()})).min(1).max(6)}).optional()';
   code=once(code,'reason: zod.string()\n}), zod.object({ state: zod.literal("settled")', 'reason: zod.string(),\n\t'+meta+'\n}), zod.object({ state: zod.literal("settled")');
   return once(code,target,target+'zod.object({state:zod.literal("preview"),text:zod.string().max(65537)}),');
 }
@@ -176,7 +178,7 @@ function CherryRetryLine({details}){
     return min+(zh?' 分':'m')+(sec?' '+sec+unit:'');
   };
   const hint=zh?{responses:'Responses 路径',chat:'Chat 路径','responses-config':'已选 Responses','chat-config':'已选 Chat','responses-event':'Responses 事件'}:{responses:'Responses path',chat:'Chat path','responses-config':'Responses selected','chat-config':'Chat selected','responses-event':'Responses event'};
-  const reason=row=>(causes[row.why]||causes.retry)+(hint[row.wire]?' · '+hint[row.wire]:'')+(row.http?' ('+row.http+')':'');
+  const reason=row=>(row.authHint==='invalid'?(zh?'凭证无效提示':'Invalid credential reported'):row.authHint==='unspecified'?(zh?'认证未通过 · 原因待核实':'Authentication failed · unconfirmed'):causes[row.why]||causes.retry)+(hint[row.wire]?' · '+hint[row.wire]:'')+(row.http?' ('+row.http+')':'');
   const pool=row=>row.total>0&&row.keyNo>0&&row.keyNo<=row.total&&row.nextNo>0&&row.nextNo<=row.total;
   const unknown=zh?'Key 池未知':'Key pool unknown';
   const mode=row=>row.kind==='cooldown'?(zh?'冷却':'Cooldown'):row.kind==='independent'?(zh?'独立额度':'Independent'):row.kind==='race'?(row.http===429?(zh?'快速限流重试':'Fast 429'):'PVP'):(zh?'普通':'Standard');
@@ -217,6 +219,7 @@ function CherryRetryLine({details}){
     history);
 }
 function changeStatusBlock(code,once){
+  code=require('./refusal-card.cjs').changeRefusalCard(code,once);
   const target='if (data.state === "settled") return null;';
   const preview='if (data.state === "preview") return (0, import_jsx_runtime.jsx)(ChatMarkdown,{block:{id:"retry-preview-"+partId,content:data.text,status:"streaming"},linkifyFilePaths:true});';
   if(!/\bas ChatMarkdown\b/.test(code))throw Error('原版 Markdown 渲染器未加载');

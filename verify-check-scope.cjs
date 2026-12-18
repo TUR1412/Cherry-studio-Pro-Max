@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {get}=require('./verify-emitted.cjs');
+const code=get('ModelList');
+function section(start,end){const a=code.indexOf(start),b=code.indexOf(end,a+1);assert(a!==-1&&b>a,start);return code.slice(a,b)}
+const lost=Function(section('function cherryScopeLost(','function ModelCheckDialog()')+'return cherryScopeLost;')();
+const src=section('function ModelCheckDialog() {','function ProviderModelCheck(');
+assert(src.includes('const effectiveAllKeySelection = allKeySelection;'));
+assert(src.includes('const startDisabled = missingChoice ||'));
+const handler=section('const handleStart = async () => {\n\t\tif(missingChoice)return;', 'const handleShowConnectionErrorDetail =');
+const invoke=Function('missingChoice','health','setIsStarting',handler+'return handleStart;');
+const active=[{id:'B',isEnabled:true}],one={keyId:'A',mode:'single'};
+assert(lost('all',true,'B',one,active));assert(lost('single',true,'A',{mode:'all'},[]));assert(!lost('all',true,'A',{mode:'all'},active));
+assert(!lost('single',true,'B',one,active));assert(!lost('single',false,'A',one,active));
+const unsafe=()=>{throw Error('Unexpected call')};
+const panel=section('function cherryAuthEvidence(','function getSkipText(');
+const jsx=(type,props,key)=>({type,props,key});
+const mocks={import_jsx_runtime:{jsx,jsxs:jsx},import_react:{useState:x=>[x,()=>{}],useMemo:f=>f(),createElement:(type,p,...children)=>jsx(type,{...p,children})},HealthStatus:{SUCCESS:'ok'},Switch:'Switch',CircleCheck:'pass',CircleX:'failed',KeyRound:'auth',useTranslation:()=>({t:key=>key})};
+const view=Function(...Object.keys(mocks),panel+'return ApiKeyCheckResults')(...Object.values(mocks));
+const entries=Array.from({length:1000},(_,i)=>({id:String(i+1),key:'offline-fixture-'+i,label:'模拟'+(i+1),isEnabled:true}));
+const results=entries.map((entry,i)=>({credential:{kind:'api-key',entry},status:'fail',kind:'failed',error:i===2?{statusCode:401,message:'User account is not active'}:{statusCode:401,message:'Unauthorized'}}));
+const baseline=view({keyResults:results,apiKeyEntries:entries,onToggleKey:unsafe});
+assert.equal(baseline.props.children[1].length,32);
+const redacted=JSON.stringify(baseline);assert.match(redacted,/1 \/ 32 页/);assert(!redacted.includes('offline-fixture-'));assert.match(redacted,/未激活/);
+const stale=view({keyResults:results.slice(0,2),apiKeyEntries:[{...entries[0],key:'different-fixture'}],onToggleKey:unsafe});
+assert.match(JSON.stringify(stale),/已变更/);assert(!JSON.stringify(stale).includes('"type":"Switch"'));
+invoke(true,{startSingleModelCheck:unsafe,startHealthCheck:unsafe},unsafe)().then(()=>console.log('PASS: emitted 1000 results, no raw keys, stale rows cannot toggle, no automatic expansion of manual checks')).catch(e=>{console.error(e);process.exitCode=1});

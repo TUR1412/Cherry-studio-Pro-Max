@@ -59,7 +59,7 @@ const errorKey={id:'quota-fixture',key:'synthetic-never-a-real-key',isEnabled:tr
 const {keyOverview}=require('./modules/key-controls.cjs');
 const keyDefinitions=drawer.slice(drawer.indexOf('function keyOverview('),drawer.indexOf('function ProviderApiKeyListDrawer('));
 const faux=(tag,props,...children)=>({tag,props:props||{},children});
-const hooks={createElement:faux,useEffect:fn=>fn(),useState:v=>[v,()=>{}]};
+const hooks={createElement:faux,useEffect:fn=>fn(),useState:v=>[v,()=>{}],useMemo:fn=>fn(),useRef:current=>({current})};
 const healthParts=new Function('import_react','useCherryHealthPref','Tooltip','HelpTooltip','Switch','Search','Input','Button','KeyRound','toast',keyDefinitions+'\nreturn {KeyHealthFlag,KeyHealthLink};')(hooks,key=>[key==='chat.retry.local_health_v2'?[errorRow]:[]],'Tooltip','HelpTooltip','Switch','Search','Input','Button','KeyRound',{});
 const active=JSON.stringify(healthParts.KeyHealthFlag({flag:errorRow,entry:errorKey}));assert.match(active,/余额.*配额不足.*HTTP 429.*仍在使用/);
 const disabled=JSON.stringify(healthParts.KeyHealthFlag({flag:errorRow,entry:{...errorKey,isEnabled:false}}));assert.match(disabled,/已停用/);

@@ -198,7 +198,7 @@ function cherryRetryReason(facts){
 // Allow the native, already-enabled provider pool to try each candidate once. Never infer a bad key from a wrapper.
 function cherryPool401(failure){
   const f=failure.facts;
-  if(!f||failure.policy||f.noRetry||f.hardQuota||f.denied||f.relay||f.quoted||f.untrustedCause)return false;
+  if(!f||f.accountState||failure.policy||f.noRetry||f.hardQuota||f.denied||f.relay||f.quoted||f.untrustedCause)return false;
   if(!(f.explicit===401||f.nested401))return false;
   return !/(?:insufficient[_ -]?(?:credit|balance|quota|funds)|billing|payment required|quota[_ -]?exhausted|余额|额度|欠费|policy[_ -]violation|region[_ -]restricted|invalid[_ -](?:request|parameter)|oauth|signature[_ -](?:error|invalid)|missing[_ -](?:credential|authentication)|(?:ip|country)[_ -](?:blocked|restricted))/.test(f.text);
 }
@@ -236,7 +236,7 @@ function cherryDecision(err,body,codes,rows,p){
   if(forced==='stop'||facts.noRetry||/retry[_ -]?(?:forbidden|disabled)|no[_ -]retry(?:[_ -]allowed)?\b/i.test(facts.structured)||/\b(?:do not retry|not retryable|retry (?:is )?(?:disabled|forbidden))\b|(?:禁止|请勿|不可)重试/.test(facts.localText))return 'stop';
   const serverAbort=status>=500&&status<600&&err?.errorSource!=='local'&&!/\b(?:cancelled|canceled|aborted) by (?:user|client)|user (?:abort|cancel)|用户(?:停止|取消)/i.test(text)&&(/(?:upstream|gateway|server|上游).{0,72}(?:abort|cancel|终止|取消)/.test(text)||['AbortError','CanceledError','CancelledError'].includes(err?.cause?.name));
   if(/用户(?:取消|停止)|\b(?:aborted|cancell?ed) by (?:user|client)/i.test(text)||(!serverAbort&&/\b(?:aborterror|cance[l]{1,2}ederror|abort_err|err_canceled)\b|request (?:was |has been )?(?:aborted|cancell?ed)/i.test(text)))return 'abort';
-  if(facts.denied||facts.nested401||facts.untrustedCause)return 'terminal';
+  if(facts.accountState||facts.denied||facts.nested401||facts.untrustedCause)return 'terminal';
   if(/received a chat completions (?:stream|response) while using the openai responses api|received (?:an? )?(?:openai )?responses (?:api )?(?:stream|response) while using (?:the )?(?:openai )?chat completions api/i.test(text))return 'path';
   if(status>=500&&/\b(?:api error\s*\(|http\s+)(?:400|401|402|403|405|413|415|422|451)\b/i.test(text))return 'terminal';
   if(cherryVerdictText(body,status))return 'terminal';
@@ -274,6 +274,7 @@ function cherryRulePreview(rows,p,status,text,codes){
   const body=cherryBaseFailure(sample);
   const d=cherryDecision(sample,body,cherryRetryCodes(codes)||[],rows,p);
   const reason=cherryVerdictText(body,status);
+  if(body.facts.accountState)return '停止 · 账户不可用，确认密钥归属后标红并按自动停用设置处理';
   if(d==='policy'||d==='abort')return '停止 · 安全拦截或取消';
   if(body.facts.noRetry)return '停止 · 服务商明确要求不重试';
   if(d==='stop')return '停止 · 命中停止规则';
@@ -292,4 +293,4 @@ function cherryRulePreview(rows,p,status,text,codes){
   if(cherryShouldRetry(d))return (status===429?'等待后轮询':'等待后重试')+' · '+({capacity:'请求缓冲区已满',transport:'传输中断',model:'模型或渠道不可用',custom:'命中自定义规则',transient:'默认重试规则'})[d];
   return '不持续重试 · '+(d==='terminal'?'权限、额度或请求受限':d==='path'?'接口路径错误或协议不匹配':'没有匹配的重试规则');
 }
-module.exports={cherryBillingStop,cherryScopedRate,cherryToolRoute,cherryFacts,cherryPiCategory,cherryRateHardLimit,cherryBalanceFallback,cherrySharedQuota,cherryGatewayEvidence,cherryCpuLoad,cherryBusy,cherryFastTransient,cherryFastMode,cherryFastEligible,cherryFastDelay,cherryRaceDelay,cherryRetryReason,cherryPool401,cherryTextRule,cherryDecision,cherryShouldRetry,cherryRulePreview};
+module.exports={...require('./auth-evidence.cjs'),cherryBillingStop,cherryScopedRate,cherryToolRoute,cherryFacts,cherryPiCategory,cherryRateHardLimit,cherryBalanceFallback,cherrySharedQuota,cherryGatewayEvidence,cherryCpuLoad,cherryBusy,cherryFastTransient,cherryFastMode,cherryFastEligible,cherryFastDelay,cherryRaceDelay,cherryRetryReason,cherryPool401,cherryTextRule,cherryDecision,cherryShouldRetry,cherryRulePreview};

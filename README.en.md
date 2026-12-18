@@ -2,16 +2,22 @@
 
 <p align="center"><a href="README.md">简体中文</a>　·　<strong>English</strong>　·　<a href="CHANGELOG.md">Changelog</a>　·　<a href="BUILD.md">Build &amp; verification</a></p>
 
-# CherryPlus 3.5.1 · Let the request finish.
+# CherryPlus 3.5.4 · Let the request finish.
 
-**Enhancement author and maintainer: [TUR1412](https://github.com/TUR1412)** · [3.5.1 release commit](https://github.com/TUR1412/CherryPlus/commit/21cf72314c9e35734fed4008ffc6e7b82e4af11ef67b0583ff40823a7151c02f) · [Source work in CherryProMax](https://github.com/TUR1412/CherryProMax)
+**Enhancement author and maintainer: [TUR1412](https://github.com/TUR1412)** · [v3.5.4 source](https://github.com/TUR1412/CherryPlus/tree/v3.5.4) · [Source work in CherryProMax](https://github.com/TUR1412/CherryProMax)
 
 An agent has completed ten steps. On the next one, the model stream cuts out. **You shouldn't have to resubmit the whole task for one missing answer.** Where replay is safe, CherryPlus withdraws the draft and retries the current model step from committed context. When a decision needs your input, it stops and tells you why.
 
-**[Download CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.1/CherryPlus.exe)**　/　[SHA-256](SHA256SUMS)　/　[Installation](#installation-and-restore)　/　[Report a problem](https://github.com/TUR1412/CherryPlus/issues)
+**[Download CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.4/CherryPlus.exe)**　/　[SHA-256](SHA256SUMS)　/　[Installation](#installation-and-restore)　/　[Report a problem](https://github.com/TUR1412/CherryPlus/issues)
 
 > [!IMPORTANT]
 > Only the verified **Cherry Studio 2.2.8 · Windows x64** build is supported. This unofficial, unsigned launcher backs up and patches the installed `resources/app.asar`. It is not a plugin and does not include the full application. Other versions, platforms and unrecognized third-party modifications are unsupported.
+
+## Getting started with 3.5.4
+
+Open **模型与密钥检查 → 自选预检** (Model and key checks → Local review). Search for `#10-20, #35` to find entries 10 through 20 and entry 35. Drag across rows, drag back to shrink the selection or Shift-click a range. Shortcuts select a page, all matches or the first N matches.
+
+**Local review reads existing records.** Apply a shortlist to narrow the single-check picker, then choose one key manually for an online check. All-model checks have a separate scope and prompt for confirmation when multiple enabled keys are involved. HTTP 429 is shown as rate-limited with key status undetermined. [See all changes since 3.5.1](CHANGELOG.md)
 
 ## One model step, five attempts
 
@@ -31,7 +37,7 @@ An agent has completed ten steps. On the next one, the model stream cuts out. **
    ```
 
    ```text
-   2c7b60da690acd5527fe1b6bf4d945539a956a422d3152af16453edb6a3127b2
+   a06815aea20a685d7cea9049b63c943abc065c07230620223b1ab52cc44bdcb8
    ```
 
 2. Save your work and **exit Cherry Studio from the system tray**. Open the EXE, check the version and select **一键安装并打开** (Install and open). The launcher checks the stock files or recognized older patch and its backup, then creates or reuses a desktop shortcut. Cancelling setup leaves the app unchanged.
@@ -45,7 +51,7 @@ An agent has completed ten steps. On the next one, the model stream cuts out. **
 | What happened | With the corresponding features enabled |
 | :--- | :--- |
 | Busy upstream, CPU overload, recoverable 5xx or broken connection | **Unlimited retries** control persistence. **PVP** controls pacing: about 1 s for the first three retries, then about 2 s. With exponential backoff, retry seven onward can reach 4 s. Provider cooldowns take precedence. |
-| Multiple keys | For transient faults, try a key three times including the first attempt, then rotate serially within the same provider and route. Never race requests. Skip a disabled, deleted or replaced key before dispatch when another eligible key can safely take over. |
+| Multiple keys | For transient faults, try a key three times including the first attempt, then rotate serially within the same provider and route. Independent calls may still run concurrently. Skip a disabled, deleted or replaced key before dispatch when another eligible key can safely take over. |
 | `429` | Rate limits alone never mark a key faulty. Ordinary throttling can rotate keys. Independent-account mode permits early switching only for an explicit per-key cooldown. Shared or uncertain cooldowns still apply. Shared quota or unscoped `insufficient_quota` waits at least 30 s before retrying. |
 | Explicitly insufficient balance or invalid key | Mark an attributable balance failure and try the remaining enabled keys at most once each. Explicit invalid-key errors need three independent failures in one hour. Auto-disable is a separate switch. Hard billing refusals, account bans and permission denials stop rotation. |
 | Interrupted, empty or stalled output | Withdraw unfinished Markdown and retry the model step. Choose 1, 3, 5 or 10 minutes without progress (default 5); heartbeats do not reset the clock. Empty-response recovery has its own switch. A length or safety stop is not an empty answer. |
@@ -61,7 +67,9 @@ The retry card separates **waiting, planned switch and actual dispatch**. Expand
 Open **Settings → Model services → Provider → API key management**. Use only authorized keys and respect your provider's policy on rotation.
 
 - **一键导入 · Import**: paste one key per line or select a UTF-8 TXT file, up to 1,000 entries and 1 MB per batch. Input is masked. Review counts for new, duplicate and invalid entries and choose whether new keys start enabled. Import appends without overwriting labels, order or state. It does not contact a provider to test keys.
-- **一键管理 · Manage**: filter by label or masked suffix. Pause pending entries, delete current red faults or clear history within the selected provider and filter. Deletion includes disabled red faults but excludes healthy, historical and merely manually disabled entries. Confirm the count; each entry is rechecked and changed entries are skipped. **Deletion is irreversible.**
+- **Search and navigation** support labels, last four characters, diagnoses, `#` list positions and `@` enabled-pool positions. Use the last-start bookmark to locate a key. Click its number and choose 从这里轮询 to set a new starting position.
+- **Manage** handles flagged entries in the active filter. Manual selections can span pages and include unflagged entries. Changing a management filter clears the selection. Review the counts before confirming. Changed entries are skipped. **Deletion is irreversible.**
+- **Authentication diagnostics** distinguish explicit account restrictions from unconfirmed 401 responses. A restriction can trigger a red flag and optional auto-disable only with reliable attribution to a stored entry. Diagnostics send no extra probes.
 - **History**: re-enabling a key or observing recovery moves it to an amber historical badge, no longer a current fault. Clear the record manually without changing the key or its enabled state.
 - **Protocols**: preview source and destination hosts and default changes for Chat Completions and Responses. Existing destination addresses are retained. Preset, model-bound and unverifiable endpoints are skipped on removal. A model-specific override can outrank the default. Avoid concurrent edits while saving.
 
@@ -80,10 +88,10 @@ Open **Settings → Model services → Provider → API key management**. Use on
 | Goal | Repository | Ownership |
 | :--- | :--- | :--- |
 | Download the launcher, inspect the patch or run regression tests | [CherryPlus](https://github.com/TUR1412/CherryPlus) (this repository) | Independent enhancements by TUR1412 |
-| Compare source with upstream and prepare reviewable changes | [CherryProMax](https://github.com/TUR1412/CherryProMax) | TUR1412's fork; `main` tracks upstream, `pro-max` is for integration work |
+| Compare source with upstream and prepare reviewable changes | [CherryProMax](https://github.com/TUR1412/CherryProMax) | TUR1412's fork; `main` tracks upstream and feature branches hold individual changes |
 | Download the official app or inspect its original code | [Cherry Studio](https://github.com/CherryHQ/cherry-studio) | CherryHQ and the original contributors |
 
-**Use this repository's tags to see what shipped.** A branch name does not imply a completed source port, and a patch release does not imply upstream acceptance. Start with [the 3.5.1 retry wrapper](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/modules/retry.cjs), [key import and management](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/modules/key-batch.cjs) or [offline regressions](https://github.com/TUR1412/CherryPlus/blob/v3.5.1/verify351.mjs).
+**Use this repository's tags to see what shipped.** A branch name does not imply a completed source port, and a patch release does not imply upstream acceptance. Start with [the 3.5.4 retry wrapper](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/modules/retry.cjs), [key import and management](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/modules/key-batch.cjs) or [offline regressions](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/verify-quick-review.cjs).
 
 ## Project and license
 

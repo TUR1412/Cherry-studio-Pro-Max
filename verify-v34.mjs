@@ -353,6 +353,17 @@ export async function verify34({ai,make,updated,agentInput,createLocalHealth,aud
   console.log('429 modes, cooldown precedence, key scope, countdown-before-delay, retry history, ordinals and cancel PASS');
   const invalid=fault(401,'invalid_api_key'),busy=fault(429,'rate_limit_exceeded', {responseHeaders:{'retry-after':'17'}});
   for(const agent of [false,true]){
+    for(const auto of [false,true]){
+      const state=ledger(auto);
+      const issue=fault(401,'',{responseBody:JSON.stringify({code:'USER_INACTIVE',message:'User account is not active'})});
+      const cn=await scenario(agent,[fault(401,'用户已被禁用')],{keys:'ABC'});assert.equal(cn.path,'A');assert.deepEqual(cn.state.writes,['A']);
+      const result=await scenario(agent,[issue],{keys:'ABC',state});
+      assert.equal(result.path,'A');assert(result.error);assert.deepEqual(state.writes,auto?['A']:[]);
+      assert.equal(state.records().length,1);assert.equal(state.records()[0].code,'USER_INACTIVE');
+      assert.equal(state.records()[0].reason,'inactive');assert.equal(state.records()[0].source,'request');
+      const fallback=ledger(true);const nested=await scenario(agent,[fault(503,'busy'),fault(503,'busy'),fault(503,'busy'),issue],{keys:'ABC',state:fallback});
+      assert.equal(nested.path,'AAAB');assert.deepEqual(fallback.writes,['B']);assert.equal(fallback.records()[0].k,'B');
+    }
     const ambiguous=ledger();
     for(const event of [fault(401,'Unauthorized'),fault(401,'not classified'),fault(502,'proxy failure',{data:{error:{statusCode:401,message:'Unauthorized'}}}),new ai.RetryError({message:'mock',reason:'maxRetriesExceeded',errors:[fault(401,'Unauthorized')]})]){
       const recovered=await scenario(agent,[event],{keys:'ABC',state:ambiguous});assert.equal(recovered.path,'AB');assert.deepEqual(recovered.output,['完整','finish']);assert(!recovered.error);
@@ -370,7 +381,7 @@ export async function verify34({ai,make,updated,agentInput,createLocalHealth,aud
     }
     const owned=await scenario(agent,[fault(400,'Bad request',{data:{error:{message:pi+'downstream invalid api key',code:'invalid_api_key'}}})],{keys:'ABC'});
     assert.equal(owned.path,'AB');assert.deepEqual(owned.state.writes,[]);
-    const stopCases=[fault(401,'Permission denied'),fault(401,'account is suspended'),fault(401,'insufficient_balance'),fault(401,'endpoint_disabled'),fault(401,'api_key_missing'),fault(403,'endpoint_disabled'),fault(401,'user account suspended invalid_api_key'),fault(401,'用户已被禁用'),fault(503,'busy',{responseHeaders:{'X-Should-Retry':'false'}}),fault(503,'busy',{responseHeaders:new Headers({'x-should-retry':'false'})}),fault(429,'rate_limit_exceeded',{data:{error:{type:'rate_limit_error',details:{error_code:'enforced_spend_limit_reached'}}}}),fault(429,'busy',{data:{error:{code:'billing_hard_limit_reached'}}}),fault(200,'stream error',{data:{error:{type:'permission_error'}}}),fault(200,'stream error',{data:{error:{status:'INVALID_ARGUMENT'}}}),fault(200,'stream error',{data:{error:{type:'request_too_large'}}}),fault(200,'stream error',{data:{error:{code:403,message:'blocked'}}}),fault(502,'bad gateway',{data:{error:{statusCode:401,message:'account is disabled'}}})];
+    const stopCases=[fault(401,'Permission denied'),fault(401,'account is suspended'),fault(401,'insufficient_balance'),fault(401,'endpoint_disabled'),fault(401,'api_key_missing'),fault(403,'endpoint_disabled'),fault(401,'user account suspended invalid_api_key'),fault(401,'上游用户已被禁用'),fault(503,'busy',{responseHeaders:{'X-Should-Retry':'false'}}),fault(503,'busy',{responseHeaders:new Headers({'x-should-retry':'false'})}),fault(429,'rate_limit_exceeded',{data:{error:{type:'rate_limit_error',details:{error_code:'enforced_spend_limit_reached'}}}}),fault(429,'busy',{data:{error:{code:'billing_hard_limit_reached'}}}),fault(200,'stream error',{data:{error:{type:'permission_error'}}}),fault(200,'stream error',{data:{error:{status:'INVALID_ARGUMENT'}}}),fault(200,'stream error',{data:{error:{type:'request_too_large'}}}),fault(200,'stream error',{data:{error:{code:403,message:'blocked'}}}),fault(502,'bad gateway',{data:{error:{statusCode:401,message:'account is disabled'}}})];
     for(const issue of stopCases){const result=await scenario(agent,[issue],{keys:'ABC'});assert.equal(result.path,'A',issue.message);assert(result.error);assert.deepEqual(result.state.writes,[]);assert.deepEqual(result.state.records(),[]);}
     const delayed=await scenario(agent,[fault(429,'RESOURCE_EXHAUSTED',{responseHeaders:{'Retry-After':'13'}})],{keys:'ABC'});assert.equal(delayed.path,'AB');assert.deepEqual(delayed.waits,[13000]);
     const capacity=await scenario(agent,[fault(529,'overloaded_error')],{keys:'ABC'});assert.equal(capacity.path,'AA');assert.deepEqual(capacity.state.writes,[]);

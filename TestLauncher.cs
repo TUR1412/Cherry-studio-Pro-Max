@@ -116,7 +116,7 @@ internal static class TestLauncher {
         Directory.CreateDirectory(desktop);Directory.CreateDirectory(Path.GetDirectoryName(file));
         File.Copy(sourceExe,exe);File.Copy(stockFile,file);
         Assert(Hash(file)==Stock && !Directory.Exists(root),"stock copy, no saved state or backups");
-        Assert(FileVersionInfo.GetVersionInfo(sourcePlus).FileVersion=="3.5.4.0" && PatchEngine.Revision=="cherry-local-3.5.4","single-file launcher version");
+        Assert(FileVersionInfo.GetVersionInfo(sourcePlus).FileVersion=="3.5.5.0" && PatchEngine.Revision=="cherry-local-3.5.5","single-file launcher version");
         bool busy=false;int opens=0;
         Func<LauncherInstall> install=()=>new LauncherInstall(sourcePlus,root,desktop,null);
         Func<PlusSession> external=()=>new PlusSession(exe,root,()=>busy,()=>{opens++;},install());
@@ -139,7 +139,7 @@ internal static class TestLauncher {
         if(!ok)Console.WriteLine(setup.Report);
         Assert(ok&&opens==2,"one-click install and launch");
         string fresh=Hash(file),receipt=Path.Combine(originals,fresh+".json");
-        Console.WriteLine("V3.5.4 "+fresh+" / "+watch.ElapsedMilliseconds+" ms");
+        Console.WriteLine("V3.5.5 "+fresh+" / "+watch.ElapsedMilliseconds+" ms");
         Assert(fresh!=Stock && Hash(backup)==Stock && File.Exists(receipt),"verified original backup and receipt");
         if(args.Length>0 && args[0]!="-")Assert(String.Equals(fresh,args[0],StringComparison.OrdinalIgnoreCase),"identical to tested Node build");
         Assert(Hash(launcher)==Hash(sourcePlus) && LauncherInstall.IsInstalled(launcher,root) && !LauncherInstall.IsInstalled(sourcePlus,root),"fixed launcher path");
@@ -149,7 +149,7 @@ internal static class TestLauncher {
         using(var installer=install()){installer.Publish(()=>{});installer.Accept();}
         Assert(Directory.GetFiles(desktop).Length==2 && Hash(link)==linkHash,"desktop link to installed launcher reused without edits");
         s=installed();s.Run(PlusAction.Inspect);
-        Assert(s.CheckCode==0 && s.CanRestore && s.Mode.Contains("V3.5.4"),"current version recognized by full check");
+        Assert(s.CheckCode==0 && s.CanRestore && s.Mode.Contains("V3.5.5"),"current version recognized by full check");
         View(s,"maintenance-preview");
         watch.Restart();Assert(s.Run(PlusAction.Start)&&opens==3,"repeat launch with no prompt");
         Console.WriteLine("Fast path "+watch.ElapsedMilliseconds+" ms");

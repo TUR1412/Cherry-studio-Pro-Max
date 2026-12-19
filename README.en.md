@@ -2,22 +2,24 @@
 
 <p align="center"><a href="README.md">简体中文</a>　·　<strong>English</strong>　·　<a href="CHANGELOG.md">Changelog</a>　·　<a href="BUILD.md">Build &amp; verification</a></p>
 
-# CherryPlus 3.5.4 · Let the request finish.
+# CherryPlus 3.5.5 · Let the request finish.
 
-**Enhancement author and maintainer: [TUR1412](https://github.com/TUR1412)** · [v3.5.4 source](https://github.com/TUR1412/CherryPlus/tree/v3.5.4) · [Source work in CherryProMax](https://github.com/TUR1412/CherryProMax)
+**Enhancement author and maintainer: [TUR1412](https://github.com/TUR1412)** · [v3.5.5 source](https://github.com/TUR1412/CherryPlus/tree/v3.5.5) · [Source work in CherryProMax](https://github.com/TUR1412/CherryProMax)
 
 An agent has completed ten steps. On the next one, the model stream cuts out. **You shouldn't have to resubmit the whole task for one missing answer.** Where replay is safe, CherryPlus withdraws the draft and retries the current model step from committed context. When a decision needs your input, it stops and tells you why.
 
-**[Download CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.4/CherryPlus.exe)**　/　[SHA-256](SHA256SUMS)　/　[Installation](#installation-and-restore)　/　[Report a problem](https://github.com/TUR1412/CherryPlus/issues)
+**[Download CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.5/CherryPlus.exe)**　/　[SHA-256](SHA256SUMS)　/　[Installation](#installation-and-restore)　/　[Report a problem](https://github.com/TUR1412/CherryPlus/issues)
 
 > [!IMPORTANT]
 > Only the verified **Cherry Studio 2.2.8 · Windows x64** build is supported. This unofficial, unsigned launcher backs up and patches the installed `resources/app.asar`. It is not a plugin and does not include the full application. Other versions, platforms and unrecognized third-party modifications are unsupported.
 
-## Getting started with 3.5.4
+## 3.5.5 · Model checks
 
-Open **模型与密钥检查 → 自选预检** (Model and key checks → Local review). Search for `#10-20, #35` to find entries 10 through 20 and entry 35. Drag across rows, drag back to shrink the selection or Shift-click a range. Shortcuts select a page, all matches or the first N matches.
+Choose a model and a key directly in the dialog, then click **检查 #…** (Check). Search by list number, label or the last four characters. A successful single check leaves the dialog open with the check time and latency. Failures show a redacted explanation and troubleshooting tips. A generic 401 does not establish an account ban. A 429 indicates a rate limit, not whether a key is valid.
 
-**Local review reads existing records.** Apply a shortlist to narrow the single-check picker, then choose one key manually for an online check. All-model checks have a separate scope and prompt for confirmation when multiple enabled keys are involved. HTTP 429 is shown as rate-limited with key status undetermined. [See all changes since 3.5.1](CHANGELOG.md)
+**Check all models** at the bottom left shows the number of eligible models, the key scope and the number of combinations. Confirm the scope before starting a check with multiple enabled keys. Checks send real requests and may incur charges. **Back** returns to the single check without losing the selection or result.
+
+The local review tab and shortlist are gone. Multi-select deletion in key management is unchanged. [Read the full changelog](CHANGELOG.md)
 
 ## One model step, five attempts
 
@@ -37,7 +39,7 @@ Open **模型与密钥检查 → 自选预检** (Model and key checks → Local 
    ```
 
    ```text
-   a06815aea20a685d7cea9049b63c943abc065c07230620223b1ab52cc44bdcb8
+   f2deeec31006eed35dd41657b03494bae416c8579dfbdf85c606f83430b96d39
    ```
 
 2. Save your work and **exit Cherry Studio from the system tray**. Open the EXE, check the version and select **一键安装并打开** (Install and open). The launcher checks the stock files or recognized older patch and its backup, then creates or reuses a desktop shortcut. Cancelling setup leaves the app unchanged.
@@ -91,7 +93,7 @@ Open **Settings → Model services → Provider → API key management**. Use on
 | Compare source with upstream and prepare reviewable changes | [CherryProMax](https://github.com/TUR1412/CherryProMax) | TUR1412's fork; `main` tracks upstream and feature branches hold individual changes |
 | Download the official app or inspect its original code | [Cherry Studio](https://github.com/CherryHQ/cherry-studio) | CherryHQ and the original contributors |
 
-**Use this repository's tags to see what shipped.** A branch name does not imply a completed source port, and a patch release does not imply upstream acceptance. Start with [the 3.5.4 retry wrapper](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/modules/retry.cjs), [key import and management](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/modules/key-batch.cjs) or [offline regressions](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/verify-quick-review.cjs).
+**Use this repository's tags to see what shipped.** A branch name does not imply a completed source port, and a patch release does not imply upstream acceptance. Start with [the 3.5.5 retry wrapper](https://github.com/TUR1412/CherryPlus/blob/v3.5.5/modules/retry.cjs), [key import and management](https://github.com/TUR1412/CherryPlus/blob/v3.5.5/modules/key-batch.cjs) or [offline regressions](https://github.com/TUR1412/CherryPlus/blob/v3.5.5/verify-quick-review.cjs).
 
 ## Project and license
 

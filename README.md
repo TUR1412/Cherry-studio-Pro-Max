@@ -2,22 +2,24 @@
 
 <p align="center"><strong>简体中文</strong>　·　<a href="README.en.md">English</a>　·　<a href="CHANGELOG.md">更新记录</a>　·　<a href="BUILD.md">源码与验证</a></p>
 
-# CherryPlus 3.5.4　让请求有始有终。
+# CherryPlus 3.5.5　让请求有始有终。
 
-**增强版作者与维护者：[TUR1412](https://github.com/TUR1412)**　·　[v3.5.4 源码](https://github.com/TUR1412/CherryPlus/tree/v3.5.4)　·　[源码研究仓库 CherryProMax](https://github.com/TUR1412/CherryProMax)
+**增强版作者与维护者：[TUR1412](https://github.com/TUR1412)**　·　[v3.5.5 源码](https://github.com/TUR1412/CherryPlus/tree/v3.5.5)　·　[源码研究仓库 CherryProMax](https://github.com/TUR1412/CherryProMax)
 
 智能体已经执行了十几步，下一次模型响应却在半路断了。**你不应该为了这一段回答，重新发送整条任务。** CherryPlus 在可以安全重试时撤回草稿，用已提交的上下文重跑当前模型步骤。需要你判断的地方，才停下来说明原因。
 
-**[下载 CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.4/CherryPlus.exe)**　／　[SHA-256](SHA256SUMS)　／　[安装与还原](#安装与还原)　／　[问题反馈](https://github.com/TUR1412/CherryPlus/issues)
+**[下载 CherryPlus.exe · Windows x64](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.5/CherryPlus.exe)**　／　[SHA-256](SHA256SUMS)　／　[安装与还原](#安装与还原)　／　[问题反馈](https://github.com/TUR1412/CherryPlus/issues)
 
 > [!IMPORTANT]
 > 只适配已核验的 **Cherry Studio 2.2.8 · Windows x64**。这是非官方、未签名的本地补丁启动器，会备份并修改 `resources/app.asar`，不是插件，也不包含完整客户端。其他版本、平台或未识别的第三方修改不在支持范围内。
 
-## 3.5.4 快速上手
+## 3.5.5 · 模型检测
 
-打开 **模型与密钥检查 → 自选预检**，输入 `#10-20, #35` 查看第 10 到 20 项及第 35 项。按住鼠标拖动可连续选择，往回拖可缩小范围。也可以按住 Shift 选择区间，或一键选择本页、全部匹配项、前 N 项。
+打开检测窗口，直接选模型和密钥，点 **检查 #序号**。支持按序号、备注或后四位查找密钥。单项检查成功后窗口保持打开，显示检测时间和响应耗时。失败时可查看脱敏原因和排查建议。普通 HTTP 401 不能证明账号被封禁，HTTP 429 表示请求受限，密钥状态仍未判定。
 
-**预检只读取本地记录。** 点击「用于单项检查」可缩小候选列表，在线检查仍需手动选一把发起。「全部模型」的范围独立，涉及多把启用密钥时会要求确认。`429` 单列为「受限 · 未判定」。[查看自 3.5.1 以来的更新](CHANGELOG.md)
+左下角的 **检测所有模型** 会先显示可检测模型数、密钥范围和组合数。涉及多把启用密钥时，需要确认范围才能开始。检测会发出真实请求，可能产生费用。点 **返回** 可回到单项检查，原来的选择和结果仍在。
+
+已移除自选预检和候选清单，密钥管理页的多选删除不受影响。[查看完整更新日志](CHANGELOG.md)
 
 ## 一次请求，五次尝试
 
@@ -37,7 +39,7 @@
    ```
 
    ```text
-   a06815aea20a685d7cea9049b63c943abc065c07230620223b1ab52cc44bdcb8
+   f2deeec31006eed35dd41657b03494bae416c8579dfbdf85c606f83430b96d39
    ```
 
 2. 保存工作，从**系统托盘完全退出** Cherry Studio。双击下载的 EXE，确认版本后点 **一键安装并打开**。安装器会检查官方文件或受支持的旧补丁及其备份，创建或复用桌面入口。取消不会安装。
@@ -91,7 +93,7 @@
 | 对照上游源码、准备可独立审阅的改动 | [CherryProMax](https://github.com/TUR1412/CherryProMax) | TUR1412 维护的个人 Fork；`main` 跟踪上游，功能分支用于准备独立改动 |
 | 下载官方客户端、查原版代码 | [Cherry Studio](https://github.com/CherryHQ/cherry-studio) | CherryHQ 及原项目贡献者 |
 
-**已经交付的增强功能以本仓库的版本标签为准。** Fork 的分支名不代表功能已经移植，发布补丁也不代表上游已采纳。要核对具体改动，可从 [3.5.4 的重试实现](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/modules/retry.cjs)、[导入与批量管理](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/modules/key-batch.cjs) 和[离线回归](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/verify-quick-review.cjs) 开始。
+**已经交付的增强功能以本仓库的版本标签为准。** Fork 的分支名不代表功能已经移植，发布补丁也不代表上游已采纳。要核对具体改动，可从 [3.5.5 的重试实现](https://github.com/TUR1412/CherryPlus/blob/v3.5.5/modules/retry.cjs)、[导入与批量管理](https://github.com/TUR1412/CherryPlus/blob/v3.5.5/modules/key-batch.cjs) 和[离线回归](https://github.com/TUR1412/CherryPlus/blob/v3.5.5/verify-quick-review.cjs) 开始。
 
 ## 项目与许可
 

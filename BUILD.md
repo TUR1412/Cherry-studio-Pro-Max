@@ -10,9 +10,9 @@
 | --- | --- |
 | Official `Cherry Studio.exe` | `ebb109164c4bc2675e05c80667d31cabfb8cb15f6942910e30be9f8c5a3bbb39` |
 | Official `app.asar` | `743976864fbfd5abe28196dbcd7670aed1f8a7bbc38b25917c079bf245c7fe5a` |
-| Generated `Rules.json` | `dacd54ff3a14550a30cd988cf1b4f8c0db59bc2f5096d98f93f1338e0ba17f4f` |
-| Patched ASAR, 3.5.4 | `9b2d4996d41fba78e9a22031157c074c49926cf050c7a3b884ca494788544496` |
-| Distributed `CherryPlus.exe` | `a06815aea20a685d7cea9049b63c943abc065c07230620223b1ab52cc44bdcb8` |
+| Generated `Rules.json` | `5e37cff1f22759179e528a24499f2cba491a6c258de1525f7c2fa590f8a2e033` |
+| Patched ASAR, 3.5.5 | `f766b6528b3db5d7fa1f05231983e82b2e7e8741100727f1596750215e09be33` |
+| Distributed `CherryPlus.exe` | `f2deeec31006eed35dd41657b03494bae416c8579dfbdf85c606f83430b96d39` |
 
 使用 SHA-256 检查文件完整性。此启动器未签名。 / Use SHA-256 to verify integrity. The launcher is unsigned.
 
@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Stop'
 function Check-Exit { if ($LASTEXITCODE -ne 0) { throw "Check failed: $LASTEXITCODE" } }
 node .\build-rules.cjs
 Check-Exit
-if ((Get-FileHash .\Rules.json).Hash -ne 'dacd54ff3a14550a30cd988cf1b4f8c0db59bc2f5096d98f93f1338e0ba17f4f') { throw 'Rules mismatch' }
+if ((Get-FileHash .\Rules.json).Hash -ne '5e37cff1f22759179e528a24499f2cba491a6c258de1525f7c2fa590f8a2e033') { throw 'Rules mismatch' }
 $suites = @(
   'verify-quick-review','verify-check-panel','verify-check-scope','verify-auth-health',
   'verify-ui','verify-keys','verify-batch','verify-drawer351','verify-protocols',
@@ -48,7 +48,7 @@ The following build **overwrites the EXE in the source directory**. Use a separa
 ```powershell
 .\build.ps1 -Test
 Check-Exit
-.\TestLauncher.exe 9b2d4996d41fba78e9a22031157c074c49926cf050c7a3b884ca494788544496
+.\TestLauncher.exe f766b6528b3db5d7fa1f05231983e82b2e7e8741100727f1596750215e09be33
 Check-Exit
 ```
 
@@ -89,7 +89,7 @@ flowchart LR
 - `modules/match.cjs`, `timing.cjs`, `retry.cjs`, `stream.cjs`: 故障分类、退避、串行轮换和调度 / classification, pacing, serial rotation and scheduling.
 - `modules/atomic.cjs`, `preview-order.cjs`, `settings.cjs`: 草稿隔离、工具边界和状态显示 / draft isolation, tool safety and status.
 - `modules/health.cjs`, `key-controls.cjs`, `key-batch.cjs`, `drawer.cjs`, `protocols.cjs`: 健康记录、密钥操作与端点管理 / health history, key actions and endpoints.
-- `modules/check-review.cjs`、`check-layout.cjs`、`check-panel.cjs`、`check-scope.cjs` 负责自选预检和结果筛选 / local review, scope and result filters.
+- `modules/check-layout.cjs`、`check-feedback.cjs`、`check-panel.cjs`、`check-scope.cjs` 负责模型检测窗口、单项反馈、结果筛选和范围确认 / model check dialog, single-check feedback, result filters and scope confirmation.
 - `modules/key-search.cjs`、`key-selection.cjs`、`key-issues.cjs`、`auth-evidence.cjs` 负责定位、选择和认证诊断 / search, selection and authentication diagnostics.
 - `tools/draw_assets.py` 生成原创封面和模拟动图，独立于构建流程 / original cover and synthetic animation, separate from the build.
 

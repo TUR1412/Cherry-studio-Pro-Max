@@ -2,6 +2,26 @@
 
 [简体中文](README.md) · [English](README.en.md) · [Build & verification](BUILD.md)
 
+## 3.5.5 — Windows x64 · Cherry Studio 2.2.8
+
+### 简化模型检测，保留检查结果
+
+- **直接检查**：恢复原版单项入口，打开窗口即可选择模型和密钥。移除「自选预检」页签和候选清单。密钥管理页的跨页多选删除、搜索和起点书签不变。
+- **结果留在窗口内**：检查按钮标明密钥序号。单项成功后窗口不再自动关闭，结果显示检测时间和响应耗时。切换模型或密钥会清除上一次结果；同一条密钥被替换后会隐藏旧结果。
+- **说清失败原因**：失败详情提供脱敏摘要和排查建议，区分认证、权限、计费、接口或模型、超时和服务端错误。普通 HTTP 401 不等于账号被封禁；HTTP 429 单列为请求受限，不据此判断密钥是否有效。
+- **先看范围再开始**：「检测所有模型」回到左下角。开始前显示可检测模型数、密钥范围和组合数；涉及多把启用密钥时需确认范围。没有可检测模型时无法开始。原选项被停用或移除后需重新选择，不会自动扩大范围。「返回」保留单项选择和结果。
+- **升级与兼容性**：支持从已识别的 3.5.4 升级。仅适配已核验的 Cherry Studio 2.2.8 Windows x64。检测仍使用原生请求流程，可能产生费用。本次未改动重试、并发、轮询或密钥热更新逻辑。
+
+### Simpler model checks with results that stay visible
+
+- **Check directly.** The dialog opens with the original model and key pickers. The local review tab and shortlist are gone. Cross-page deletion, search and rotation bookmarks in key management are unchanged.
+- **Keep the result in view.** The action button identifies the selected key by number. A successful single check leaves the dialog open and shows the check time and latency. Changing the model or key clears the prior result. Replacing a key in place hides its old result.
+- **Understand failures.** Redacted details and troubleshooting tips distinguish authentication, permissions, billing, endpoint or model errors, timeouts and server failures. A generic HTTP 401 does not establish an account ban. HTTP 429 is reported separately as a rate limit and says nothing about key validity.
+- **Review the scope first.** Check all models is back at the bottom left. The dialog shows eligible models, key scope and the number of combinations. Checks with multiple enabled keys require confirmation. Checks cannot start without an eligible model. If a selected key is disabled or removed, the dialog asks you to choose again instead of widening the scope. Back preserves the single-check selection and result.
+- **Upgrade and compatibility.** Recognized 3.5.4 installations can upgrade on verified Cherry Studio 2.2.8 for Windows x64. Checks still use the native request flow and may incur charges. Retry, concurrency, rotation and live key updates are unchanged.
+
+[下载 / Download](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.5/CherryPlus.exe) · [SHA-256](https://github.com/TUR1412/CherryPlus/blob/v3.5.5/SHA256SUMS) · [源码 / Source](https://github.com/TUR1412/CherryPlus/tree/v3.5.5) · [对比 / Compare](https://github.com/TUR1412/CherryPlus/compare/v3.5.4...v3.5.5)
+
 ## 3.5.4 — Windows x64 · Cherry Studio 2.2.8
 
 [下载 / Download](https://github.com/TUR1412/CherryPlus/raw/refs/tags/v3.5.4/CherryPlus.exe) · [SHA-256](https://github.com/TUR1412/CherryPlus/blob/v3.5.4/SHA256SUMS) · [源码 / Source](https://github.com/TUR1412/CherryPlus/tree/v3.5.4) · [对比 / Compare](https://github.com/TUR1412/CherryPlus/compare/v3.5.1...v3.5.4)

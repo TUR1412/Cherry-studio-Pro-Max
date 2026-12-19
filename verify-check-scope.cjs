@@ -8,7 +8,9 @@ const src=section('function ModelCheckDialog() {','function ProviderModelCheck('
 assert(src.includes('const effectiveAllKeySelection = allKeySelection;'));
 assert(src.includes('const startDisabled = missingChoice ||'));
 const handler=section('const handleStart = async () => {\n\t\tif(missingChoice)return;', 'const handleShowConnectionErrorDetail =');
-const invoke=Function('missingChoice','health','setIsStarting',handler+'return handleStart;');
+const invoke=Function('missingChoice','needsReview','health','setIsStarting',handler+'return handleStart;');
+assert.match(src,/needsReview || isStarting/);
+assert.match(src,/!selectedModel : checkableModels.length === 0/);
 const active=[{id:'B',isEnabled:true}],one={keyId:'A',mode:'single'};
 assert(lost('all',true,'B',one,active));assert(lost('single',true,'A',{mode:'all'},[]));assert(!lost('all',true,'A',{mode:'all'},active));
 assert(!lost('single',true,'B',one,active));assert(!lost('single',false,'A',one,active));
@@ -24,4 +26,5 @@ assert.equal(baseline.props.children[1].length,32);
 const redacted=JSON.stringify(baseline);assert.match(redacted,/1 \/ 32 页/);assert(!redacted.includes('offline-fixture-'));assert.match(redacted,/未激活/);
 const stale=view({keyResults:results.slice(0,2),apiKeyEntries:[{...entries[0],key:'different-fixture'}],onToggleKey:unsafe});
 assert.match(JSON.stringify(stale),/已变更/);assert(!JSON.stringify(stale).includes('"type":"Switch"'));
-invoke(true,{startSingleModelCheck:unsafe,startHealthCheck:unsafe},unsafe)().then(()=>console.log('PASS: emitted 1000 results, no raw keys, stale rows cannot toggle, no automatic expansion of manual checks')).catch(e=>{console.error(e);process.exitCode=1});
+const health={startSingleModelCheck:unsafe,startHealthCheck:unsafe};
+Promise.all([invoke(true,false,health,unsafe)(),invoke(false,true,health,unsafe)()]).then(()=>console.log('PASS: emitted 1000 results, no raw keys, stale rows cannot toggle, no automatic expansion of manual checks')).catch(e=>{console.error(e);process.exitCode=1});
